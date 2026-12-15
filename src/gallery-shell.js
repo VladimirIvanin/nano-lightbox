@@ -1,3 +1,37 @@
+export function guardGalleryEscape(dialog, trigger) {
+  if (!trigger?.closest('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+  const lifetime = new AbortController();
+  const capture = { capture: true, signal: lifetime.signal };
+  let escapeHeld = false;
+  function releaseEscape() {
+    escapeHeld = false;
+    if (!dialog.open) lifetime.abort();
+  }
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (escapeHeld && event.repeat) {
+      event.preventDefault();
+    } else {
+      if (!dialog.open) { releaseEscape(); return; }
+      if (!event.composedPath().includes(dialog)) return;
+      escapeHeld = true;
+    }
+    // Keep the browser's cancel action and shield the parent modal's keydown handler.
+    event.stopImmediatePropagation();
+  }, capture);
+  window.addEventListener('keyup', event => {
+    if (event.key === 'Escape' && escapeHeld) {
+      event.stopImmediatePropagation();
+      releaseEscape();
+    }
+  }, capture);
+  window.addEventListener('blur', releaseEscape, { signal: lifetime.signal });
+  dialog.addEventListener('close', () => {
+    // A held Escape can still repeat after the gallery has closed.
+    if (!escapeHeld) lifetime.abort();
+  }, { once: true });
+}
+
 // Both entry points use the same chrome; templates replace only this shell.
 export function createGalleryShell(dialog, options, labels, actions, length) {
   const template = typeof options.template === 'string' ? document.querySelector(options.template) : options.template;

@@ -11,7 +11,7 @@ test('GitHub Pages subdirectory loads documentation, size data and browser examp
   await page.getByRole('button', { name: /Открыть модалку/ }).click();
   await expect(page.locator('#demo-modal')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: 'Инстансы / InSales', exact: true }).click();
+  await page.getByRole('link', { name: 'Инстансы', exact: true }).click();
   await page.getByText('Фото A1', { exact: true }).click();
   await expect(page.locator('.nl-gallery [aria-live]')).toHaveText('1 / 2');
   expect(errors).toEqual([]);

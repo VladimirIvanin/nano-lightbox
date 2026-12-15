@@ -18,7 +18,7 @@ npm run dev
 
 ## Подключение в HTML
 
-Для InSales доступна самостоятельная поставка в `browser-build`: `nano-lightbox.min.js`, единый `nano-lightbox.css` и gzip-копия JS. Файлы входят в npm-пакет и прикрепляются к GitHub Release, как у Tvist. После публикации версии доступны через jsDelivr:
+Для подключения обычным скриптом используйте `nano-lightbox.min.js` и единый `nano-lightbox.css` из `browser-build`. Сборка также содержит gzip-копию JS. Файлы входят в npm-пакет, прикрепляются к GitHub Release и после публикации доступны через jsDelivr.
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/nano-lightbox@0.1.1/browser-build/nano-lightbox.css">
@@ -140,7 +140,7 @@ dialog?.addEventListener('nl:change', event => console.log(event.detail.index));
 
 `nano-lightbox/thumbs` экспортирует `createThumbs(dialog, links, go)`. Эта функция добавляет ленту и возвращает `update(index)` для синхронизации текущей кнопки. Обычно её загружает сама галерея.
 
-## Инстансы и InSales
+## Инстансы
 
 Для `snippet.js` подключите обычный script после CSS. Он самодостаточен: рядом не нужны JS chunks. Подключение только предоставляет API, затем зарегистрируйте каждый экземпляр виджета.
 
@@ -152,7 +152,7 @@ dialog?.addEventListener('nl:change', event => console.log(event.detail.index));
 ```
 
 ```js
-$widget.each(function (_, root) {
+document.querySelectorAll('[data-widget-id]').forEach(root => {
   NanoLightbox.getScope(root)?.destroy(); // перед повторной инициализацией
   const scope = NanoLightbox.createScope(root);
   const gallery = scope.gallery(root.querySelector('.photos'), {
@@ -164,13 +164,13 @@ $widget.each(function (_, root) {
 });
 ```
 
-ESM предоставляет тот же API через `import { createScope, getScope } from 'nano-lightbox/instances'`. API script и ESM разделяют реестр областей, координацию галерей и блокировку прокрутки. [Работающий пример](examples/instances.html) показывает две копии одного товара, быстрый просмотр, массив медиа и удаление. [Образец snippet.js](examples/insales/snippet.js) показывает EventBus, фильтрацию по форме и `widget_item_id`, отписку, работу с клонами Splide и подготовку состояния до синхронного replay при подписке. В примере `data.images` — нормализованный список `{ large_url, small_url? }`: преобразование реального события магазина к этому формату выполняет интеграция. Работа настоящего редактора InSales этими локальными примерами не проверяется.
+ESM предоставляет тот же API через `import { createScope, getScope } from 'nano-lightbox/instances'`. API script и ESM разделяют реестр областей, координацию галерей и блокировку прокрутки. [Пример инстансов](examples/instances.html) показывает две копии одного товара, быстрый просмотр, массив медиа и удаление. [Пример интеграции с виджетами](examples/widgets/snippet.js) показывает работу с шиной событий, фильтрацию по форме и `widgetId`, отписку и работу с клонами Splide. Пример ожидает список `data.images` в формате `{ large_url, small_url? }`.
 
 ### Галерея в повторяемом виджете
 
 Для виджетов используйте отдельный `createScope(root)` и регистрируйте текущую ленту через `scope.gallery(photos)`. Одинаковые имена групп в разных контроллерах тогда независимы. У HTML-режима `auto.js` область группы — весь документ: без контроллеров задавайте уникальное имя для **каждого экземпляра виджета**, включая быстрый просмотр. Один ID товара или варианта не различает две его копии на странице.
 
-Клоны слайдера и скрытые исходники нужно исключать из выборки. Например, для Splide и банка изображений InSales:
+Клоны слайдера и скрытые исходники нужно исключать из выборки. В примере клоны Splide помечены классом `.splide__slide--clone`, а исходники хранятся в `.js-product-all-images`.
 
 ```js
 const gallery = scope.gallery(photos, {
@@ -219,11 +219,11 @@ gallery.setItems([{ src: '/other.jpg', caption: 'Новый вариант' }]);
 
 ### Очистка
 
-`scope.addCleanup(fn)` регистрирует внешнюю очистку и возвращает функцию снятия регистрации. Например, зарегистрируйте `() => EventBus.unsubscribe(name, callback)` **до** вызова `subscribe`. EventBus InSales не возвращает disposer и может немедленно воспроизвести последнее событие; сначала подготовьте состояние и фильтруйте источник.
+`scope.addCleanup(fn)` регистрирует внешнюю очистку и возвращает функцию снятия регистрации. Если шина событий сразу передаёт последнее событие при подписке, подготовьте состояние и зарегистрируйте `() => EventBus.unsubscribe(name, callback)` до вызова `subscribe`. В обработчике проверяйте источник события.
 
 `scope.destroy()` уничтожает все контроллеры, выполняет все внешние cleanup, удаляет область из реестра. Ошибки внешних cleanup собираются в `AggregateError`, который выбрасывается после остальных очисток. Повторный destroy безопасен. `controller.destroy()` уничтожает только этот контроллер. Авторские диалоги остаются в DOM, созданные галереи удаляются; медиа, обработчики, observers, таймеры и блокировки освобождаются. Уничтожение и закрытие из-за пустого списка выполняются независимо от `beforeclose`.
 
-Удаление DOM само по себе не вызывает destroy. Владелец должен вызвать cleanup перед удалением или заменой виджета и initializer после вставки. MutationObserver, опроса DOM и придуманного события удаления InSales нет. Скрытие виджета не равно уничтожению.
+Вызовите cleanup перед удалением или заменой виджета, затем повторно инициализируйте его после вставки. Скрытый виджет сохраняет свою область и подписки.
 
 ## Оформление и шаблоны галереи
 

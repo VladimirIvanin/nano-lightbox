@@ -116,6 +116,82 @@ test('core handles nested locks and immediate close-reopen', async ({ page }) =>
   await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('');
 });
 
+test('scroll lock releases only declarations it still owns', async ({ page }) => {
+  await page.goto('/examples/modal.html');
+  const result = await page.evaluate(async () => {
+    const { open, close } = await import('/dist/core.js');
+    const body = document.body.style;
+    const root = document.documentElement.style;
+    const parent = document.querySelector('dialog');
+    const child = document.createElement('dialog');
+    const leaf = document.createElement('dialog');
+    parent.append(child);
+    child.append(leaf);
+    body.setProperty('position', 'relative', 'important');
+    body.setProperty('overflow-y', 'hidden');
+    root.setProperty('overflow-x', 'clip', 'important');
+    root.setProperty('overflow-y', 'auto');
+    open(parent);
+    open(child);
+    open(leaf);
+    body.setProperty('overflow-y', 'auto');
+    body.setProperty('--shop', 'updated');
+    root.setProperty('overflow-y', 'scroll', 'important');
+    root.setProperty('--theme', 'updated');
+    close(leaf);
+    const childStillLocked = body.position;
+    close(child);
+    const stillLocked = body.position;
+    close(parent);
+    return {
+      childStillLocked, stillLocked,
+      bodyPosition: [body.position, body.getPropertyPriority('position')],
+      bodyOverflow: body.overflowY,
+      rootOverflowX: [root.overflowX, root.getPropertyPriority('overflow-x')],
+      rootOverflowY: [root.overflowY, root.getPropertyPriority('overflow-y')],
+      variables: [body.getPropertyValue('--shop'), root.getPropertyValue('--theme')],
+    };
+  });
+  expect(result).toEqual({
+    childStillLocked: 'fixed', stillLocked: 'fixed', bodyPosition: ['relative', 'important'], bodyOverflow: 'auto',
+    rootOverflowX: ['clip', 'important'], rootOverflowY: ['scroll', 'important'], variables: ['updated', 'updated'],
+  });
+});
+
+for (const api of ['auto', 'instances']) {
+  test(`${api} nested gallery protects the parent from Escape and key repeat`, async ({ page }) => {
+    await page.goto(api === 'auto' ? '/examples/gallery.html' : '/examples/instances.html');
+    await page.evaluate(async api => {
+      const parent = document.createElement('dialog');
+      parent.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery>Nested photo</a>';
+      document.body.append(parent);
+      const link = parent.querySelector('a');
+      if (api === 'instances') NanoLightbox.createScope(parent).gallery(parent);
+      const { open, close } = await import('/dist/core.js');
+      open(parent, document.body);
+      let outerEscapes = 0;
+      window.outerEscapes = () => outerEscapes;
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && parent.open) {
+          outerEscapes++;
+          close(parent);
+        }
+      }, true);
+    }, api);
+    const photo = page.getByText('Nested photo', { exact: true });
+    await photo.click();
+    await expect(page.locator('dialog.nl-gallery[open]')).toBeVisible();
+    await page.keyboard.down('Escape');
+    await expect(page.locator('dialog.nl-gallery')).toHaveCount(0);
+    await expect(photo).toBeFocused();
+    await page.keyboard.down('Escape');
+    expect(await page.evaluate(() => [window.outerEscapes(), document.body.style.position])).toEqual([0, 'fixed']);
+    await page.keyboard.up('Escape');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => [window.outerEscapes(), document.body.style.position])).toEqual([1, '']);
+  });
+}
+
 test('backdrop fallback ignores drags and respects closedby', async ({ page }) => {
   await page.addInitScript(() => {
     delete HTMLDialogElement.prototype.closedBy;

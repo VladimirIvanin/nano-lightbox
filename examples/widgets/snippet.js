@@ -1,13 +1,13 @@
-/* Зависимости виджета: jquery, commonjs_v2 и nano-lightbox.js.
+/* Загружайте nano-lightbox.js до запуска примера.
  * Разметка: .photos со ссылками a[data-nl-gallery], [data-product-id].
  * .photos содержит текущие слайды; .js-product-all-images — исходники.
  * Для другого слайдера адаптируйте cloneSelector под его разметку.
- * change_variant в этом примере передаёт нормализованные data.images;
- * преобразуйте реальное событие магазина к этому списку медиа.
+ * EventBus использует события product:variant-change и widget:setting-change.
+ * В событии смены варианта передайте форму и нормализованный список data.images.
  * Владелец DOM обязан вызвать root.nanoLightboxCleanup() перед удалением
  * или заменой корня, затем повторно запустить initializer после вставки.
  */
-$widget.each(function (_, root) {
+document.querySelectorAll('[data-widget-id]').forEach(root => {
   NanoLightbox.getScope(root)?.destroy();
   const photos = root.querySelector('.photos');
   if (!photos) return;
@@ -15,24 +15,24 @@ $widget.each(function (_, root) {
   const cloneSelector = '.splide__slide--clone';
   const selector = `a[data-nl-gallery]:not(${cloneSelector} a):not(.js-product-all-images a)`;
   const gallery = scope.gallery(photos, { thumbs: true, selector });
-  const widgetItemId = root.getAttribute('data-widget-drop-item-id');
+  const widgetId = root.dataset.widgetId;
   const form = root.querySelector('[data-product-id]');
   let variantItems = null;
 
   // Всё состояние готово ДО subscribe: EventBus может сразу вызвать callback.
-  gallery.on('error', event => console.error('Gallery', widgetItemId, event.detail.error));
+  gallery.on('error', event => console.error('Gallery', widgetId, event.detail.error));
   const changeVariant = data => {
-    if (scope.state === 'destroyed' || !form || data?.action?.product?.[0] !== form) return;
+    if (scope.state === 'destroyed' || !form || data?.form !== form) return;
     const images = data.images || [];
     variantItems = images.map(image => ({ src: image.large_url, thumb: image.small_url, alt: data.title || '' }));
     gallery.setItems(variantItems); // Обновляет в том числе уже открытый диалог.
   };
   const changeSetting = data => {
-    if (scope.state === 'destroyed' || String(data?.widget_item_id) !== widgetItemId) return;
-    if (data.setting_name === 'gallery-thumbs') gallery.setOptions({ thumbs: data.value === true || data.value === 'true' });
+    if (scope.state === 'destroyed' || String(data?.widgetId) !== widgetId) return;
+    if (data.name === 'gallery-thumbs') gallery.setOptions({ thumbs: data.value === true || data.value === 'true' });
   };
-  const variantEvent = 'change_variant:insales:product';
-  const settingEvent = 'widget:change-setting:insales:system:editor';
+  const variantEvent = 'product:variant-change';
+  const settingEvent = 'widget:setting-change';
   scope.addCleanup(() => EventBus.unsubscribe(variantEvent, changeVariant));
   scope.addCleanup(() => EventBus.unsubscribe(settingEvent, changeSetting));
   const clicks = new AbortController();

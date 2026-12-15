@@ -1,6 +1,6 @@
 import { open as openDialog, close as closeDialog, release } from './core.js';
 import { resolveMedia } from './providers.js';
-import { createGalleryShell, galleryAppearance } from './gallery-shell.js';
+import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
 
 // Shared by ESM and classic-script builds, including repeated script loads.
 const registry = globalThis[Symbol.for('nano-lightbox.instances')] ||= { scopes: new Map() };
@@ -143,6 +143,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
         if (parent && parent !== dialog) parent.addEventListener('close', () => controller.close('parent', true), { signal: lifecycle.signal });
         if (isGallery) view = renderGallery(dialog, items, applied, select, error => emit('error', { error }), () => controller.close('button'));
         openDialog(dialog, applied.returnFocus ? trigger : null);
+        if (isGallery) guardGalleryEscape(dialog, trigger);
         state = 'open';
         if (isGallery) galleries.active = controller;
         emit('open');
@@ -226,10 +227,14 @@ function createController(scope, container, initial, isGallery, unregister, owns
   function rebuild(next) {
     if (state !== 'open') return;
     if (!items.length) { controller.close('empty', true); return; }
+    const focused = document.activeElement;
+    const focusRole = dialog.contains(focused) ? view.focusRole(focused) : null;
     index = next;
     view.destroy(); dialog.replaceChildren();
     view = renderGallery(dialog, items, applied, select, error => emit('error', { error }), () => controller.close('button'));
-    view.go(index); emit('change');
+    view.go(index);
+    if (focusRole && state === 'open' && !dialog.contains(document.activeElement)) view.focus(focusRole);
+    if (state === 'open') emit('change');
   }
   return controller;
 }
@@ -242,7 +247,7 @@ function renderGallery(dialog, items, options, select, error, close) {
     node.addEventListener('click', action, { signal: abort.signal }); return node;
   };
   let current = -1, timer;
-  const { track, caption, updateControls } = createGalleryShell(dialog, options, labels, {
+  const { track, caption, dismiss, previous, next, updateControls } = createGalleryShell(dialog, options, labels, {
     dismiss: close, previous: () => select(current - 1), next: () => select(current + 1)
   }, items.length);
   const slides = items.map(() => { const node = document.createElement('div'); node.className = 'nl-slide'; node.inert = true; track.append(node); return node; });
@@ -292,5 +297,19 @@ function renderGallery(dialog, items, options, select, error, close) {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); select(current + (event.key === 'ArrowRight' ? 1 : -1)); }
   }, { signal: abort.signal });
   const observer = new ResizeObserver(() => { if (current >= 0) go(current); }); observer.observe(track);
-  return { go, destroy() { abort.abort(); clearTimeout(timer); observer.disconnect(); slides.forEach(clear); } };
+  return {
+    go,
+    focusRole(element) {
+      if (element === previous) return 'previous';
+      if (element === next) return 'next';
+      if (thumbs.includes(element)) return 'thumb';
+      return 'dismiss';
+    },
+    focus(role) {
+      const candidates = { thumb: [thumbs[current]], previous: [previous, next], next: [next, previous] };
+      const button = candidates[role]?.find(button => button && !button.disabled && !button.hidden) || dismiss;
+      button.focus({ preventScroll: true });
+    },
+    destroy() { abort.abort(); clearTimeout(timer); observer.disconnect(); slides.forEach(clear); }
+  };
 }

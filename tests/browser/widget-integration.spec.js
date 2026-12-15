@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const snippetPath = new URL('../../examples/insales/snippet.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
+const snippetPath = new URL('../../examples/widgets/snippet.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/examples/instances.html');
@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     window.snippetRoots = ['A', 'B'].map((name, index) => {
       const root = document.createElement('section');
       root.id = `snippet-${name}`;
-      root.dataset.widgetDropItemId = String(index + 1);
+      root.dataset.widgetId = String(index + 1);
       root.innerHTML = `<form data-product-id="42">
         <div class="photos">
           <div class="splide__slide--clone"><a href="/examples/assets/two.svg" data-nl-gallery="product">Клон ${name}</a></div>
@@ -21,7 +21,6 @@ test.beforeEach(async ({ page }) => {
       document.body.append(root);
       return root;
     });
-    window.$widget = { each(fn) { snippetRoots.forEach((root, index) => fn(index, root)); } };
     window.busHandlers = new Map();
     window.EventBus = {
       subscribe(name, fn) {
@@ -31,15 +30,15 @@ test.beforeEach(async ({ page }) => {
       unsubscribe(name, fn) { busHandlers.get(name)?.delete(fn); }
     };
     window.emitVariant = (root, images) => {
-      for (const fn of busHandlers.get('change_variant:insales:product') || []) {
-        fn({ action: { product: [root.querySelector('form')] }, images, title: 'Вариант' });
+      for (const fn of busHandlers.get('product:variant-change') || []) {
+        fn({ form: root.querySelector('form'), images, title: 'Вариант' });
       }
     };
   });
   await page.addScriptTag({ path: snippetPath });
 });
 
-test('InSales isolates repeated products and maps Splide clones to original slides', async ({ page }) => {
+test('widget scopes isolate repeated products and map Splide clones to original slides', async ({ page }) => {
   await page.getByText('Клон A', { exact: true }).click();
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('2 / 2');
   await expect(page.locator('.nl-gallery img')).toHaveAttribute('src', /two\.svg$/);
@@ -62,7 +61,7 @@ test('InSales isolates repeated products and maps Splide clones to original slid
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('3 / 3');
 });
 
-test('InSales updates an open variant, keeps photo links working and closes empty media', async ({ page }) => {
+test('variant events update the open gallery and keep photo links working', async ({ page }) => {
   await page.getByText('Первое A', { exact: true }).click();
   await page.evaluate(() => emitVariant(snippetRoots[0], [{ large_url: '/examples/assets/two.svg' }]));
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('1 / 1');
@@ -87,7 +86,7 @@ test('InSales updates an open variant, keeps photo links working and closes empt
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('1 / 2');
 });
 
-test('InSales reinitialization and DOM replacement release media, locks and subscriptions', async ({ page }) => {
+test('widget reinitialization and DOM replacement release media, locks and subscriptions', async ({ page }) => {
   await page.getByText('Клон A', { exact: true }).click();
   await page.addScriptTag({ path: snippetPath });
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
@@ -98,7 +97,7 @@ test('InSales reinitialization and DOM replacement release media, locks and subs
   const result = await page.evaluate(() => {
     const root = snippetRoots[0];
     const scope = NanoLightbox.getScope(root);
-    const staleCallbacks = [...busHandlers.get('change_variant:insales:product')];
+    const staleCallbacks = [...busHandlers.get('product:variant-change')];
     root.nanoLightboxCleanup();
     root.replaceChildren();
     scope.destroy(); // Repeated teardown is safe.
@@ -111,7 +110,7 @@ test('InSales reinitialization and DOM replacement release media, locks and subs
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('1 / 2');
 });
 
-test('InSales preserves modifier clicks on clone and array-backed photo links', async ({ page }) => {
+test('widget preserves modifier clicks on clone and array-backed photo links', async ({ page }) => {
   const prevented = await page.evaluate(() => {
     const link = snippetRoots[0].querySelector('.splide__slide--clone a');
     const dispatch = () => {

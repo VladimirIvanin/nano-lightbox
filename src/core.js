@@ -1,17 +1,28 @@
 const shared = globalThis[Symbol.for('nano-lightbox.core')] ||= { sessions: new Map() };
 const { sessions } = shared;
 
+function lockStyle(style, properties) {
+  const saved = properties.map(([name, value]) => {
+    const previous = style[name];
+    const priority = style.getPropertyPriority(name);
+    style.setProperty(name, value);
+    return [name, previous, priority, style[name]];
+  });
+  return () => {
+    for (const [name, previous, priority, locked] of saved) {
+      if (style[name] === locked && !style.getPropertyPriority(name)) {
+        style.setProperty(name, previous, priority);
+      }
+    }
+  };
+}
+
 export function release(dialog) {
   const session = sessions.get(dialog);
   if (!sessions.delete(dialog)) return;
   session.controller.abort();
-  if (!sessions.size) {
-    const [body, root, x, y] = shared.saved;
-    document.body.style.cssText = body;
-    document.documentElement.style.cssText = root;
-    window.scrollTo({ left: x, top: y, behavior: 'instant' });
-  }
-  if (session.opener?.isConnected && (!sessions.size || [...sessions.keys()].pop().contains(session.opener))) session.opener.focus({ preventScroll: true });
+  if (!sessions.size) shared.saved();
+  if (!sessions.size || [...sessions.keys()].pop().contains(session.opener)) session.opener?.focus({ preventScroll: true });
 }
 
 export function open(dialog, opener = document.activeElement) {
@@ -22,15 +33,17 @@ export function open(dialog, opener = document.activeElement) {
   dialog.showModal();
   if (!sessions.size) {
     const { body, documentElement: root } = document;
-    shared.saved = [body.style.cssText, root.style.cssText, x, y];
-    const gap = innerWidth - root.clientWidth;
-    body.style.position = 'fixed';
-    body.style.top = `${-y}px`;
-    body.style.left = `${-x}px`;
-    body.style.width = '100%';
-    body.style.boxSizing = 'border-box';
-    body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight) + gap}px`;
-    root.style.overflow = 'hidden';
+    const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
+    const restoreBody = lockStyle(body.style, [
+      ['position', 'fixed'], ['top', -y + 'px'], ['left', -x + 'px'], ['width', '100%'],
+      ['box-sizing', 'border-box'], ['padding-right', padding + 'px']
+    ]);
+    const restoreRoot = lockStyle(root.style, [['overflow-x', 'hidden'], ['overflow-y', 'hidden']]);
+    shared.saved = () => {
+      restoreBody();
+      restoreRoot();
+      scrollTo({ left: x, top: y, behavior: 'instant' });
+    };
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };

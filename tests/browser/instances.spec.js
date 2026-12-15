@@ -115,6 +115,56 @@ test('DOM refresh, late insertion, JS arrays and empty lists', async ({ page }) 
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
 });
 
+test('rebuilding an open gallery restores focus to the matching control', async ({ page }) => {
+  const photo = page.getByText('Фото A1', { exact: true });
+  await photo.click();
+  const dialog = page.locator('dialog.nl-gallery');
+  const dismiss = dialog.locator('.nl-dismiss');
+  const next = dialog.locator('.nl-next');
+  await dismiss.focus();
+  await page.evaluate(() => {
+    const root = document.querySelector('section');
+    window.testGallery = NanoLightbox.getScope(root).gallery(root.querySelector('.photos'));
+    testGallery.refresh();
+  });
+  await expect(dismiss).toBeFocused();
+  await next.focus();
+  await page.evaluate(() => testGallery.setItems(testGallery.items));
+  await expect(next).toBeFocused();
+  await page.evaluate(() => testGallery.setItems(testGallery.items.slice(0, 1)));
+  await expect(dismiss).toBeFocused();
+  await dialog.locator('.nl-thumbs button').first().focus();
+  await page.evaluate(() => testGallery.setItems(testGallery.items));
+  await expect(dialog.locator('.nl-thumbs [aria-current="true"]')).toBeFocused();
+  await page.evaluate(() => testGallery.setItems([]));
+  await expect(photo).toBeFocused();
+});
+
+test('legacy parent stays open when a nested gallery vetoes Escape', async ({ page }) => {
+  await page.evaluate(() => {
+    const parent = document.createElement('section');
+    parent.setAttribute('role', 'dialog');
+    parent.setAttribute('aria-modal', 'true');
+    parent.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery>Legacy photo</a>';
+    document.body.append(parent);
+    const gallery = NanoLightbox.createScope(parent).gallery(parent);
+    gallery.on('beforeclose', event => event.preventDefault(), { once: true });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') parent.hidden = true;
+    }, true);
+  });
+  const photo = page.getByText('Legacy photo');
+  await photo.click();
+  await expect(page.locator('dialog.nl-gallery[open]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.nl-gallery[open]')).toBeVisible();
+  await expect(page.locator('section[aria-modal="true"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(photo).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(photo).toBeHidden();
+});
+
 test('nested registered galleries and auto.js do not handle each other’s clicks', async ({ page }) => {
   await page.evaluate(async () => {
     await import('/dist/auto.js');
@@ -191,27 +241,26 @@ test('ESM and script share scopes and coordinate with unscoped auto galleries', 
   expect(await page.evaluate(() => document.body.style.position)).toBe('');
 });
 
-test('InSales snippet handles synchronous replay and repeated initialization without leaks', async ({ page }) => {
+test('widget integration handles synchronous replay and repeated initialization without leaks', async ({ page }) => {
   await page.evaluate(() => {
     window.snippetRoots = [1, 2].map(id => {
       const root = document.createElement('section');
-      root.dataset.widgetDropItemId = String(id);
+      root.dataset.widgetId = String(id);
       root.innerHTML = '<form data-product-id="42"><div class="photos"><a href="/examples/assets/one.svg" data-nl-gallery="product">Image</a></div><button type="button" data-open-variant-gallery>Open variant</button></form>';
       document.body.append(root); return root;
     });
-    window.$widget = { each(fn) { snippetRoots.forEach((root, index) => fn(index, root)); } };
-    const replay = { action: { product: [snippetRoots[0].querySelector('form')] }, images: [{ large_url: '/examples/assets/two.svg' }], title: 'Replay' };
+    const replay = { form: snippetRoots[0].querySelector('form'), images: [{ large_url: '/examples/assets/two.svg' }], title: 'Replay' };
     window.busHandlers = new Map();
     window.EventBus = {
       subscribe(name, fn) {
         if (!busHandlers.has(name)) busHandlers.set(name, new Set());
         busHandlers.get(name).add(fn);
-        if (name.startsWith('change_variant')) fn(replay);
+        if (name === 'product:variant-change') fn(replay);
       },
       unsubscribe(name, fn) { busHandlers.get(name)?.delete(fn); }
     };
   });
-  const path = new URL('../../examples/insales/snippet.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
+  const path = new URL('../../examples/widgets/snippet.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
   await page.addScriptTag({ path });
   await page.addScriptTag({ path });
   expect(await page.evaluate(() => [...busHandlers.values()].map(set => set.size))).toEqual([2, 2]);

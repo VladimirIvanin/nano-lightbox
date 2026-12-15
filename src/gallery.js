@@ -1,6 +1,6 @@
 import { open, close } from './core.js';
 import { resolveMedia } from './providers.js';
-import { createGalleryShell, galleryAppearance } from './gallery-shell.js';
+import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
 
 let active;
 let opening = false;
@@ -121,6 +121,7 @@ export async function openGallery(trigger, options = {}) {
     galleries.active = session;
     dialog.addEventListener('close', () => { if (galleries.active === session) galleries.active = null; }, { once: true });
     open(dialog, trigger);
+    guardGalleryEscape(dialog, trigger);
     select(index);
     track.scrollTo({ left: index * track.clientWidth, behavior: 'instant' });
     observer.observe(track);
