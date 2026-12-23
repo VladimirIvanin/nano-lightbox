@@ -87,18 +87,29 @@ test('mobile docs show the package version and restore the canvas after overlays
 test('iOS backdrop comparator switches the same dialog between distinct rendering paths', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.goto('/site-dist/examples/ios-backdrop.html');
-  await page.evaluate(() => scrollTo(0, 250));
+  await page.getByLabel('body: 100% (длинная страница)').check();
+  await page.evaluate(() => scrollTo(0, 500));
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  const height = await page.evaluate(() => document.scrollingElement.scrollHeight);
   const dialog = page.locator('#check');
-  for (const [mode, lock, shade] of [['native', '', 'none'], ['nano', 'fixed', 'none'], ['absolute', '', 'block']]) {
+  const modes = [['native', '', 'none'], ['nano', 'fixed', 'none'], ['absolute', '', 'block'],
+    ['lock', 'fixed', 'none'], ['absolute-lock', 'fixed', 'block']];
+  for (const [mode, lock, shade] of modes) {
     const y = await page.evaluate(() => scrollY);
     await page.locator('nav button[data-mode="' + mode + '"]').click();
     await expect(dialog).toHaveAttribute('open', '');
     await expect(dialog).toHaveAttribute('data-mode', mode);
     await expect(page.locator('#page-shade')).toHaveCSS('display', shade);
     expect(await page.evaluate(() => document.body.style.position)).toBe(lock);
-    if (mode === 'absolute') {
-      expect((await page.locator('#page-shade').boundingBox()).height).toBeGreaterThan(740);
+    if (shade === 'block') {
+      const bounds = await page.locator('#page-shade').boundingBox();
+      expect(bounds.height).toBe(height);
+      expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(740);
       expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    }
+    if (mode === 'lock' || mode === 'absolute-lock') {
+      expect(await page.evaluate(() => document.body.style.top)).toBe(-y + 'px');
+      expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('hidden');
     }
     await dialog.getByRole('button', { name: 'Закрыть' }).click();
     await expect(dialog).not.toHaveAttribute('open', '');

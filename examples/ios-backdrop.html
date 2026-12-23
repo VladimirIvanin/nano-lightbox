@@ -8,15 +8,17 @@
   :root { background: white; color: #20242c; font: 16px/1.5 system-ui, sans-serif; }
   body { margin: 0; min-height: 200vh; position: relative; }
   main { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  html[data-short-body], html[data-short-body] body { height: 100%; min-height: 0; }
   h1 { font-size: 1.4rem; margin-block: 0 .4rem; }
   nav { position: sticky; top: max(6px, env(safe-area-inset-top)); padding: 8px; background: #fff; display: flex; flex-wrap: wrap; gap: 8px; border: 1px solid #ddd; }
   button { font: inherit; min-height: 44px; }
   .sample { padding: 10px; margin-block: 8px; border-bottom: 1px solid #ddd; }
   #check { width: min(25rem, calc(100% - 2rem)); --nl-duration: 0ms; --nl-backdrop: rgba(16, 24, 40, .5); }
   #check h2 { margin: 0; }
-  #check[data-mode="absolute"]::backdrop { background: transparent; }
-  #page-shade { display: none; position: absolute; inset: 0; z-index: 1; background: rgba(16, 24, 40, .5); pointer-events: none; }
-  body:has(#check[data-mode="absolute"][open]) #page-shade { display: block; }
+  #check[data-shade]::backdrop { background: transparent; }
+  #page-shade { display: none; position: absolute; inset: 0 0 auto; height: var(--shade-height); z-index: 1; background: rgba(16, 24, 40, .5); pointer-events: none; }
+  body:has(#check[data-shade][open]) #page-shade { display: block; }
+  nav label { flex-basis: 100%; }
 </style>
 <main>
   <h1>Проверка фона у панели iOS</h1>
@@ -24,7 +26,10 @@
   <nav aria-label="Режим фона">
     <button type="button" data-mode="native">A · Нативный</button>
     <button type="button" data-mode="nano">B · Nano Lightbox</button>
-    <button type="button" data-mode="absolute">C · Фон по высоте страницы</button>
+    <button type="button" data-mode="absolute">C · Абсолютный фон</button>
+    <button type="button" data-mode="lock">D · Нативный + только lock</button>
+    <button type="button" data-mode="absolute-lock">E · Абсолютный фон + lock</button>
+    <label><input id="short-body" type="checkbox"> body: 100% (длинная страница)</label>
   </nav>
   <div id="samples" aria-hidden="true"></div>
 </main>
@@ -32,7 +37,8 @@
 <dialog id="check" data-nl-modal data-nl-mobile-position="top" aria-labelledby="check-title">
   <h2 id="check-title" autofocus tabindex="-1">Фон диалога</h2>
   <p id="mode-label"></p>
-  <output id="viewport"></output>
+  <p><output id="viewport"></output></p>
+  <p><label>Проверка клавиатуры <input inputmode="text"></label></p>
   <form method="dialog"><button type="submit">Закрыть</button></form>
 </dialog>
 <script type="module">
@@ -41,6 +47,31 @@
   const label = document.querySelector('#mode-label');
   const output = document.querySelector('#viewport');
   const samples = document.querySelector('#samples');
+  const root = document.documentElement;
+  const shade = document.querySelector('#page-shade');
+  document.querySelector('#short-body').addEventListener('change', event => {
+    root.toggleAttribute('data-short-body', event.target.checked);
+  });
+  let before, unlock;
+
+  // Mirror the current core lock on this fixture only. Unlike B, D/E do
+  // not run fitViewport or other Nano Lightbox opening behavior.
+  function lockPage(x, y) {
+    const { body } = document;
+    const saved = [root, body].map(node => [node, node.getAttribute('style')]);
+    const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
+    Object.assign(body.style, {
+      position: 'fixed', top: -y + 'px', left: -x + 'px', width: '100%',
+      boxSizing: 'border-box', paddingRight: padding + 'px'
+    });
+    Object.assign(root.style, { overflowX: 'hidden', overflowY: 'hidden' });
+    return () => {
+      for (const [node, style] of saved) {
+        if (style === null) node.removeAttribute('style'); else node.setAttribute('style', style);
+      }
+      scrollTo({ left: x, top: y, behavior: 'instant' });
+    };
+  }
   for (let i = 1; i <= 28; i++) {
     const row = document.createElement('p');
     row.className = 'sample';
@@ -52,16 +83,31 @@
     const viewport = window.visualViewport;
     output.textContent = 'Окно: ' + innerHeight + ' px; видимая область: ' +
       (viewport ? Math.round(viewport.height) + ' px' : 'н/д') +
-      '; экранная прокрутка: ' + Math.round(scrollY) + ' px.';
+      '; прокрутка до открытия: ' + Math.round(before.y) + ' px; высота документа: ' + before.height + ' px.';
   }
   document.querySelector('nav').addEventListener('click', event => {
     const button = event.target.closest('button[data-mode]');
     if (!button || dialog.open) return;
-    dialog.dataset.mode = button.dataset.mode;
+    const mode = button.dataset.mode;
+    const absolute = mode === 'absolute' || mode === 'absolute-lock';
+    // The root scroll extent can shrink once the body is fixed.
+    before = { x: scrollX, y: scrollY, height: document.scrollingElement.scrollHeight };
+    dialog.dataset.mode = mode;
+    dialog.toggleAttribute('data-shade', absolute);
+    if (absolute) shade.style.setProperty('--shade-height', before.height + 'px');
     label.textContent = button.textContent;
-    if (button.dataset.mode === 'nano') open(dialog, button);
-    else dialog.showModal();
+    if (mode === 'nano') open(dialog, button);
+    else {
+      dialog.showModal();
+      if (mode === 'lock' || mode === 'absolute-lock') unlock = lockPage(before.x, before.y);
+    }
     measure();
+  });
+  dialog.addEventListener('close', () => {
+    unlock?.();
+    unlock = undefined;
+    dialog.removeAttribute('data-shade');
+    shade.style.removeProperty('--shade-height');
   });
   window.visualViewport?.addEventListener('resize', measure);
 </script>
