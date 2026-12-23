@@ -129,7 +129,7 @@ test('iOS backdrop comparator switches the same dialog between distinct renderin
 
 test('iOS gesture comparator blocks backdrop and scroll chaining but not internal scrolling or zoom', async ({ page }) => {
   await page.goto('/site-dist/examples/ios-backdrop.html');
-  await page.locator('[data-mode=gesture-lock]').click();
+  await page.locator('button[data-mode=gesture-lock]').click();
   const result = await page.evaluate(async () => {
     const dialog = document.querySelector('#check');
     const box = document.querySelector('#gesture-sample');
@@ -154,4 +154,25 @@ test('iOS gesture comparator blocks backdrop and scroll chaining but not interna
     return { backdrop, inside, edge, zoom, afterClose };
   });
   expect(result).toEqual({ backdrop: false, inside: true, edge: false, zoom: true, afterClose: true });
+});
+
+test('iOS gesture comparator dismisses on backdrop click or Escape and releases the lock', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto('/site-dist/examples/ios-backdrop.html');
+  await page.evaluate(() => scrollTo(0, 400));
+  const y = await page.evaluate(() => scrollY);
+  const trigger = page.locator('button[data-mode=gesture-lock]');
+  const dialog = page.locator('#check');
+  await trigger.click();
+  await expect(dialog).toHaveAttribute('closedby', 'any');
+  await dialog.getByRole('heading').click();
+  await expect(dialog).toHaveAttribute('open', '');
+  await page.mouse.click(10, 720);
+  await expect(dialog).not.toHaveAttribute('open', '');
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  await trigger.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toHaveAttribute('open', '');
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });

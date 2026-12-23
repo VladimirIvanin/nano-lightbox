@@ -132,6 +132,9 @@
     // The root scroll extent can shrink once the body is fixed.
     before = { x: scrollX, y: scrollY, height: document.scrollingElement.scrollHeight };
     dialog.dataset.mode = mode;
+    // Match Nano's default dismissal in I; keep the other native controls unchanged.
+    if (mode === 'gesture-lock') dialog.setAttribute('closedby', 'any');
+    else dialog.removeAttribute('closedby');
     dialog.toggleAttribute('data-shade', absolute);
     if (absolute) shade.style.setProperty('--shade-height', before.height + 'px');
     label.textContent = button.textContent;
