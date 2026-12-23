@@ -4,7 +4,7 @@
 
 Модалки, меню и лента слайдов используют `overscroll-behavior: contain` для ограничения передачи прокрутки за границы контейнера. Внутри слайда применяется только `overscroll-behavior-y: contain`, чтобы горизонтальные жесты доходили до Scroll Snap ленты. Для миниатюр применяется `overscroll-behavior-x: contain`. Значение `contain` сохраняет возможность упругого отскока. Свойство действует на scroll-контейнеры, CSS снаружи стороннего iframe не управляет прокруткой его документа. [Описание на MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overscroll-behavior)
 
-Поддержка `contain` начинается с Chrome 63, Firefox 59 и Safari/iOS 16. В Safari и старых Chromium/Firefox есть ограничения для контейнеров без прокручиваемого переполнения. В Safari 15.5 свойство игнорируется. Блокировка фоновой страницы обеспечивается ядром через фиксацию `body`, скрытие переполнения корневого элемента и восстановление позиции при закрытии. [Данные совместимости MDN](https://github.com/mdn/browser-compat-data/blob/main/css/properties/overscroll-behavior.json)
+Поддержка `contain` начинается с Chrome 63, Firefox 59 и Safari/iOS 16. В Safari и старых Chromium/Firefox есть ограничения для контейнеров без прокручиваемого переполнения. В Safari 15.5 свойство игнорируется. Ядро скрывает переполнение корневого элемента и восстанавливает позицию при закрытии. На iPhone и iPad вместо фиксации `body` оно блокирует вертикальный свайп по фону, сохраняя прокрутку верхнего диалога и масштабирование двумя пальцами. В остальных браузерах ядро по-прежнему фиксирует `body`. [Данные совместимости MDN](https://github.com/mdn/browser-compat-data/blob/main/css/properties/overscroll-behavior.json)
 
 ## Запуск примеров
 

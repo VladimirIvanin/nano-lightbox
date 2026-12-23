@@ -17,6 +17,40 @@ function lockStyle(style, properties) {
   };
 }
 
+// On iOS a fixed body can collapse the viewport behind the browser toolbar.
+// Keep the body in flow and stop vertical touch scroll at the top dialog's edge.
+function lockTouch() {
+  const controller = new AbortController();
+  const options = { capture: true, signal: controller.signal };
+  let x, y;
+  document.addEventListener('touchstart', event => {
+    const touch = event.touches.length === 1 && event.touches[0];
+    x = touch ? touch.clientX : undefined;
+    y = touch ? touch.clientY : undefined;
+  }, { ...options, passive: true });
+  document.addEventListener('touchmove', event => {
+    if (!event.cancelable || event.touches.length !== 1 || y === undefined) return;
+    const touch = event.touches[0];
+    const dx = x - touch.clientX;
+    const dy = y - touch.clientY;
+    x = touch.clientX;
+    y = touch.clientY;
+    if (!dy || Math.abs(dy) < Math.abs(dx)) return;
+    const dialog = [...sessions.keys()].reverse().find(item => item.open);
+    const path = event.composedPath();
+    const end = path.indexOf(dialog);
+    for (let i = 0; i <= end; i++) {
+      const node = path[i];
+      if (!(node instanceof Element)) continue;
+      const max = node.scrollHeight - node.clientHeight;
+      if (max > 1 && /^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)
+        && (dy > 0 ? node.scrollTop < max - 1 : node.scrollTop > 1)) return;
+    }
+    event.preventDefault();
+  }, { ...options, passive: false });
+  return () => controller.abort();
+}
+
 export function release(dialog) {
   const session = sessions.get(dialog);
   if (!sessions.delete(dialog)) return;
@@ -57,13 +91,15 @@ export function open(dialog, opener = document.activeElement, {
   if (!sessions.size) {
     const { body, documentElement: root } = document;
     const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
-    const restoreBody = lockStyle(body.style, [
+    const { platform, maxTouchPoints } = navigator;
+    const touch = /^(iPhone|iPad|iPod)$/.test(platform) || (platform === 'MacIntel' && maxTouchPoints > 1);
+    const restoreLock = touch ? lockTouch() : lockStyle(body.style, [
       ['position', 'fixed'], ['top', -y + 'px'], ['left', -x + 'px'], ['width', '100%'],
       ['box-sizing', 'border-box'], ['padding-right', padding + 'px']
     ]);
     const restoreRoot = lockStyle(root.style, [['overflow-x', 'hidden'], ['overflow-y', 'hidden']]);
     shared.saved = () => {
-      restoreBody();
+      restoreLock();
       restoreRoot();
       scrollTo({ left: x, top: y, behavior: 'instant' });
     };

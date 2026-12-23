@@ -378,3 +378,62 @@ test('explicit focus restoration is opt-in in core, auto gallery and scoped cont
   });
   expect(results).toEqual([[], ['modal'], [], ['modal'], [], ['modal'], [], ['gallery']]);
 });
+
+test('iPad-style touch lock keeps the body in flow and only lets the top dialog scroll', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+  });
+  await page.goto('/examples/modal.html');
+  const result = await page.evaluate(async () => {
+    const { open, close } = await import('/dist/core.js');
+    document.body.style.minHeight = '240vh';
+    document.documentElement.style.setProperty('overflow-y', 'auto', 'important');
+    scrollTo(0, 300);
+    const before = scrollY;
+    const add = () => {
+      const dialog = document.createElement('dialog');
+      dialog.innerHTML = '<div style="height:80px;overflow:auto"><div style="height:320px">Scroll</div></div>';
+      document.body.append(dialog);
+      open(dialog);
+      return dialog;
+    };
+    const gesture = (target, y = 40, x = 0, fingers = 1) => {
+      const send = (type, clientX, clientY) => {
+        const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: Array(fingers).fill({ clientX, clientY }) });
+        return target.dispatchEvent(event);
+      };
+      send('touchstart', 100, 100);
+      return send('touchmove', 100 - x, 100 - y);
+    };
+    const parent = add();
+    const child = add();
+    const box = child.firstElementChild;
+    const noFixed = document.body.style.position === '';
+    const rootHidden = document.documentElement.style.overflowY === 'hidden';
+    const background = gesture(document.body);
+    const lowerDialog = gesture(parent.firstElementChild);
+    const inside = gesture(box);
+    box.scrollTop = box.scrollHeight;
+    const bottom = gesture(box);
+    const up = gesture(box, -40);
+    const zoom = gesture(child, 40, 0, 2);
+    const horizontal = gesture(child, 0, 60);
+    close(child);
+    const parentStillLocked = !gesture(document.body) && gesture(parent.firstElementChild);
+    close(parent);
+    return {
+      noFixed, rootHidden, background, lowerDialog, inside, bottom, up, zoom, horizontal, parentStillLocked,
+      after: gesture(document.body), before, restored: scrollY,
+      rootStyle: document.documentElement.style.overflowY,
+      rootPriority: document.documentElement.style.getPropertyPriority('overflow-y'),
+    };
+  });
+  expect(result.before).toBe(300);
+  expect(result).toEqual({
+    noFixed: true, rootHidden: true, background: false, lowerDialog: false, inside: true, bottom: false,
+    up: true, zoom: true, horizontal: true, parentStillLocked: true, after: true,
+    before: 300, restored: 300, rootStyle: 'auto', rootPriority: 'important',
+  });
+});
