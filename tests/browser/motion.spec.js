@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
         <form method="dialog"><button value="done">Done</button></form>
       </dialog>
       <section data-nl-motion="slide-down">
-        <a href="/examples/assets/one.svg" data-nl-gallery>Photo</a>
+        <a href="/examples/assets/one.svg" data-nl-gallery="motion">Photo</a>
+        <a href="/motion-clip.mp4" data-nl-gallery="motion">Video</a>
       </section>
       <script type="module" src="/dist/auto.js"></script>`
   }));
@@ -89,6 +90,8 @@ for (const api of ['auto', 'scoped']) {
       let nativeCloses = 0;
       element.addEventListener('close', () => nativeCloses++);
       const closed = new Promise(resolve => element.addEventListener('close', resolve, { once: true }));
+      element.querySelector('.nl-next').click();
+      const mountedDuringScroll = Boolean(element.querySelector('video'));
       if (api === 'scoped') element.querySelector('.nl-dismiss').click();
       else element.close();
       await closed;
@@ -98,6 +101,7 @@ for (const api of ['auto', 'scoped']) {
         nativeCloses,
         connected: element.isConnected,
         image: Boolean(element.querySelector('img')),
+        mountedDuringScroll,
         locked: document.body.style.position,
         openerFocused: document.activeElement.textContent === 'Photo'
       };
@@ -106,7 +110,7 @@ for (const api of ['auto', 'scoped']) {
       return result;
     }, api);
 
-    expect(result).toMatchObject({ nativeCloses: 1, locked: '', openerFocused: true });
+    expect(result).toMatchObject({ nativeCloses: 1, locked: '', openerFocused: true, mountedDuringScroll: false });
     expect(result.connected).toBe(result.supported);
     if (result.supported) expect(result.image).toBe(true);
     await expect(dialog).toHaveCount(1);

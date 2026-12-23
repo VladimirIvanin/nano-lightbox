@@ -63,6 +63,7 @@ dialog.nl-gallery {
   height: 100%;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
   overscroll-behavior: contain;
   scrollbar-width: none;
   min-height: 0;
@@ -89,4 +90,7 @@ dialog.nl-gallery {
 .nl-caption:empty, .nl-gallery [hidden] { display: none; }
 .nl-footer:has(.nl-caption:empty) { display: none; }
 @media (max-width: 600px) { .nl-slide { padding-inline: var(--nl-media-gutter, 0px); } }
-@media (prefers-reduced-motion: reduce) { .nl-gallery button { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .nl-gallery button { transition: none; }
+  .nl-track { scroll-behavior: auto; }
+}

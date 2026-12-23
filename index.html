@@ -115,7 +115,7 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
 &lt;/div&gt;</code></pre></div>
         <div class="note"><strong>Миниатюры по запросу</strong><p>Добавьте <code>data-nl-thumbs</code> контейнеру, чтобы включить ленту. Превью берётся из <code>data-nl-thumb</code> или вложенного изображения. Для видео без постера показывается номер.</p></div>
         <div class="table-wrap"><table><thead><tr><th>Атрибут</th><th>Назначение</th></tr></thead><tbody><tr><td><code>data-nl-gallery</code></td><td>Имя группы. Пустое значение открывает отдельный слайд.</td></tr><tr><td><code>data-nl-caption</code></td><td>Подпись текущего слайда.</td></tr><tr><td><code>data-nl-alt</code></td><td>Альтернативный текст. По умолчанию берётся из вложенного img.</td></tr><tr><td><code>data-nl-label</code></td><td>Доступное имя галереи на открывающей ссылке.</td></tr><tr><td><code>data-nl-thumb</code></td><td>URL миниатюры или постера видео.</td></tr></tbody></table></div>
-        <p>Свайп работает через CSS Scroll Snap. Клавиатурные стрелки перелистывают вне полей ввода и плееров. Загружается только активное медиа, масштабирование остаётся штатной возможностью браузера. <a href="examples/gallery.html">Открыть отдельный пример ↗</a></p>
+        <p>Свайп работает через CSS Scroll Snap. Кнопки, миниатюры и стрелки клавиатуры плавно прокручивают ленту. При уменьшенном движении слайды переключаются сразу. Галерея заранее загружает соседние изображения и подключает плеер после остановки на слайде. <a href="examples/gallery.html">Открыть отдельный пример ↗</a></p>
       </section>
 
       <section id="video">

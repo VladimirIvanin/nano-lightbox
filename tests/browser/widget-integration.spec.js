@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 test('widget scopes isolate repeated products and map Splide clones to original slides', async ({ page }) => {
   await page.getByText('Клон A', { exact: true }).click();
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('2 / 2');
-  await expect(page.locator('.nl-gallery img')).toHaveAttribute('src', /two\.svg$/);
+  await expect(page.locator('.nl-gallery .nl-slide:not([inert]) img')).toHaveAttribute('src', /two\.svg$/);
   const items = await page.evaluate(() => {
     const root = snippetRoots[0];
     return NanoLightbox.getScope(root).gallery(root.querySelector('.photos')).items.map(item => item.element.textContent);

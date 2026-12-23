@@ -47,7 +47,7 @@ test('gallery opens in the middle, synchronizes native scroll, thumbnails and re
   const gallery = page.locator('.nl-gallery');
   await expect(gallery).toBeVisible();
   await expect(gallery.locator('[aria-live]')).toHaveText('2 / 6');
-  await expect(gallery.locator('.nl-slide img')).toHaveCount(1);
+  await expect(gallery.locator('.nl-slide:not([inert]) img')).toHaveCount(1);
   await expect(gallery.locator('.nl-thumbs [aria-current="true"]')).toHaveAttribute('aria-label', 'Slide 2');
   // Exercise scrolling before resizing: WebKit may still be re-snapping after a resize.
   await gallery.locator('.nl-track').evaluate(track => { track.scrollLeft = 0; });

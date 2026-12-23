@@ -1,5 +1,5 @@
 import { open as openDialog, close as closeDialog, release } from './core.js';
-import { resolveMedia } from './providers.js';
+import { createGalleryCarousel } from './gallery-carousel.js';
 import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
 import { afterGalleryExit, stopGalleryPlayers } from './gallery-exit.js';
 
@@ -143,13 +143,13 @@ function createController(scope, container, initial, isGallery, unregister, owns
         dialog.addEventListener('cancel', event => { event.preventDefault(); if (applied.closedby !== 'none') controller.close('cancel'); }, { signal: lifecycle.signal });
         dialog.addEventListener('close', () => { if (!dialog?.open) finish('native'); }, { signal: lifecycle.signal });
         if (parent && parent !== dialog) parent.addEventListener('close', () => controller.close('parent', true), { signal: lifecycle.signal });
-        if (isGallery) view = renderGallery(dialog, items, applied, select, error => emit('error', { error }), () => controller.close('button'));
+        if (isGallery) view = renderGallery(dialog, items, applied, changed, error => emit('error', { error }), () => controller.close('button'));
         openDialog(dialog, applied.returnFocus ? trigger : null);
         if (isGallery) guardGalleryEscape(dialog, trigger);
         state = 'open';
         if (isGallery) galleries.active = controller;
         emit('open');
-        if (state === 'open' && isGallery) { view.go(index); emit('change'); }
+        if (state === 'open' && isGallery) view.go(index);
         return state === 'open';
       }).catch(error => {
         if (state !== 'destroyed') { finish('error'); emit('error', { error }); }
@@ -214,15 +214,22 @@ function createController(scope, container, initial, isGallery, unregister, owns
         closedDialog.remove();
       };
       exits.add(remove);
-      if (state === 'destroyed' || reason === 'destroy' || reason === 'error') remove();
+      if (reason === 'destroy' || reason === 'error') remove();
       else afterGalleryExit(closedDialog, remove);
     }
     emit('close', { reason, dialog: closedDialog });
     parent = trigger = null;
   }
   function select(next) {
-    if (state !== 'open' || !Number.isInteger(next) || next < 0 || next >= items.length || next === index) return;
-    index = next; view.go(index); emit('change');
+    if (state === 'open' && next !== index) view.go(next);
+  }
+  function changed(next, announce, cause) {
+    index = next;
+    const selectedView = view;
+    if (cause) emit('error', { error: cause });
+    if (state !== 'open' || view !== selectedView || index !== next) return;
+    dialog.dispatchEvent(new CustomEvent('nl:change', { detail: { index } }));
+    if (announce && state === 'open' && view === selectedView && index === next) emit('change');
   }
   if (isGallery) Object.assign(controller, {
     goTo: select, next: () => select(index + 1), prev: () => select(index - 1),
@@ -248,79 +255,49 @@ function createController(scope, container, initial, isGallery, unregister, owns
     const focusRole = dialog.contains(focused) ? view.focusRole(focused) : null;
     index = next;
     view.destroy(); dialog.replaceChildren();
-    view = renderGallery(dialog, items, applied, select, error => emit('error', { error }), () => controller.close('button'));
-    view.go(index);
+    view = renderGallery(dialog, items, applied, changed, error => emit('error', { error }), () => controller.close('button'));
+    view.go(index, false);
     if (focusRole && state === 'open' && !dialog.contains(document.activeElement)) view.focus(focusRole);
     if (state === 'open') emit('change');
   }
   return controller;
 }
 
-function renderGallery(dialog, items, options, select, error, close) {
+function renderGallery(dialog, items, options, change, error, close) {
   const abort = new AbortController();
   const labels = options.labels;
   const button = (label, text, action) => {
     const node = document.createElement('button'); node.type = 'button'; node.textContent = text; node.setAttribute('aria-label', label);
     node.addEventListener('click', action, { signal: abort.signal }); return node;
   };
-  let current = -1, timer;
-  const { track, caption, dismiss, previous, next, updateControls } = createGalleryShell(dialog, options, labels, {
-    dismiss: close, previous: () => select(current - 1), next: () => select(current + 1)
+  const shell = createGalleryShell(dialog, options, labels, {
+    dismiss: close, previous: () => carousel.go(carousel.index - 1), next: () => carousel.go(carousel.index + 1)
   }, items.length, abort.signal);
-  const slides = items.map(() => { const node = document.createElement('div'); node.className = 'nl-slide'; node.inert = true; track.append(node); return node; });
+  const { dismiss, previous, next } = shell;
   const thumbs = [];
   if (options.thumbs) {
     const strip = document.createElement('div'); strip.className = 'nl-thumbs';
     items.forEach((item, i) => {
-      const node = button(`${labels.slide} ${i + 1}`, String(i + 1), () => select(i));
+      const node = button(`${labels.slide} ${i + 1}`, String(i + 1), () => carousel.go(i));
       if (item.thumb) { const img = document.createElement('img'); img.src = item.thumb; img.alt = ''; img.loading = 'lazy'; node.replaceChildren(img); }
       strip.append(node); thumbs.push(node);
     });
     (dialog.querySelector('.nl-thumbs-slot') || dialog).append(strip);
   }
-  function clear(node) {
-    const video = node.querySelector('video');
-    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
-    node.replaceChildren(); node.inert = true;
-  }
-  function go(index) {
-    clearTimeout(timer);
-    if (current !== index) {
-      if (current >= 0) clear(slides[current]);
-      current = index;
-      const item = items[index], slide = slides[index]; slide.inert = false;
-      try {
-        const media = resolveMedia(item.src, { type: item.type, embed: item.embed });
-        const node = document.createElement(media.type === 'image' ? 'img' : media.type === 'video' ? 'video' : 'iframe');
-        if (media.type === 'image') { node.alt = item.alt || ''; node.addEventListener('error', () => { slide.textContent = labels.unavailable; error(new Error('Image unavailable')); }, { signal: abort.signal, once: true }); }
-        else if (media.type === 'video') { node.controls = true; node.playsInline = true; node.preload = 'metadata'; if (item.thumb) node.poster = item.thumb; }
-        else { node.title = item.caption || labels.gallery; node.allowFullscreen = true; node.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media'; }
-        node.src = media.src; slide.append(node);
-        const url = new URL(item.src, document.baseURI);
-        if (['http:', 'https:'].includes(url.protocol)) { const link = document.createElement('a'); link.className = 'nl-original'; link.href = url.href; link.textContent = labels.original; link.target = '_blank'; link.rel = 'noopener'; slide.append(link); }
-      } catch (cause) { slide.textContent = labels.unavailable; error(cause); }
-      caption.textContent = item.caption || '';
-      updateControls(index);
+  const carousel = createGalleryCarousel(dialog, shell, items, {
+    labels, change, error,
+    updateThumbs(index) {
       thumbs.forEach((node, i) => node.setAttribute('aria-current', String(i === index)));
       const thumb = thumbs[index];
       if (thumb) thumb.parentElement.scrollTo({ left: thumb.offsetLeft - thumb.parentElement.offsetLeft - (thumb.parentElement.clientWidth - thumb.clientWidth) / 2, behavior: 'instant' });
-      dialog.dispatchEvent(new CustomEvent('nl:change', { detail: { index } }));
     }
-    track.scrollTo({ left: index * track.clientWidth, behavior: 'instant' });
-  }
-  track.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => { if (track.clientWidth) select(Math.max(0, Math.min(items.length - 1, Math.round(track.scrollLeft / track.clientWidth)))); }, 140); }, { signal: abort.signal });
-  dialog.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, video, iframe, [contenteditable]')) return;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); select(current + (event.key === 'ArrowRight' ? 1 : -1)); }
-  }, { signal: abort.signal });
-  const observer = new ResizeObserver(() => { if (current >= 0) go(current); }); observer.observe(track);
+  });
   function stop() {
     abort.abort();
-    clearTimeout(timer);
-    observer.disconnect();
+    carousel.stop();
   }
   return {
-    go,
+    go: carousel.go,
     stop,
     focusRole(element) {
       if (element === previous) return 'previous';
@@ -329,10 +306,10 @@ function renderGallery(dialog, items, options, select, error, close) {
       return 'dismiss';
     },
     focus(role) {
-      const candidates = { thumb: [thumbs[current]], previous: [previous, next], next: [next, previous] };
+      const candidates = { thumb: [thumbs[carousel.index]], previous: [previous, next], next: [next, previous] };
       const button = candidates[role]?.find(button => button && !button.disabled && !button.hidden) || dismiss;
       button.focus({ preventScroll: true });
     },
-    destroy() { stop(); slides.forEach(clear); }
+    destroy() { abort.abort(); carousel.destroy(); }
   };
 }
