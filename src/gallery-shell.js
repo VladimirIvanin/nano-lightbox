@@ -1,3 +1,5 @@
+import { isTopDialog } from './dialog-sessions.js';
+
 export function guardNestedEscape(dialog, trigger, onEscape, shieldParent = true) {
   if (!trigger?.closest('dialog[open], [role="dialog"][aria-modal="true"]')) return;
   const lifetime = new AbortController();
@@ -13,7 +15,8 @@ export function guardNestedEscape(dialog, trigger, onEscape, shieldParent = true
       event.preventDefault();
     } else {
       if (!dialog.open) { releaseEscape(); return; }
-      if (event.composedPath().find(node => node instanceof HTMLDialogElement && node.open) !== dialog) return;
+      const focusedDialog = event.composedPath().find(node => node instanceof HTMLDialogElement && node.open);
+      if (focusedDialog !== dialog && (focusedDialog || !isTopDialog(dialog))) return;
       escapeHeld = true;
       onEscape?.(event);
     }

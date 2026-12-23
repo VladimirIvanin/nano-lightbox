@@ -1,4 +1,5 @@
 import { open as openDialog, close as closeDialog, release } from './core.js';
+import { isTopDialog } from './dialog-sessions.js';
 import { createGalleryCarousel } from './gallery-carousel.js';
 import { createGalleryShell, galleryAppearance, guardNestedEscape, readGalleryLink } from './gallery-shell.js';
 import { afterGalleryExit, stopGalleryPlayers } from './gallery-exit.js';
@@ -163,6 +164,10 @@ function createController(scope, container, initial, isGallery, unregister, owns
         openDialog(openingDialog, applied.returnFocus ? trigger : null);
         if (token !== generation) { release(openingDialog); return false; }
         dialog.addEventListener('keydown', handleEscape, { signal: lifecycle.signal });
+        // With no initial focus Escape can reach the window outside the dialog.
+        window.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && !event.composedPath().includes(dialog)) handleEscape(event);
+        }, { signal: lifecycle.signal });
         if (isGallery) guardNestedEscape(dialog, trigger, handleEscape);
         else if (parent && parent !== dialog) guardNestedEscape(dialog, trigger, undefined, false);
         state = 'open';
@@ -211,7 +216,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const top = event.composedPath().find(node => node instanceof Element &&
       (node.matches('dialog[open]') || (node.popover && node.matches(':popover-open'))));
-    if (top !== dialog) return;
+    if (top !== dialog && (top || !isTopDialog(dialog))) return;
     if ('popover' in dialog && [...dialog.querySelectorAll(':popover-open')].some(node => node.popover !== 'manual')) return;
     // Native close watchers can send a non-cancelable Escape after a veto.
     event.preventDefault();

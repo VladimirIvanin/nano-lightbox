@@ -1,4 +1,4 @@
-const shared = globalThis[Symbol.for('nano-lightbox.core')] ||= { sessions: new Map() };
+import { shared } from './dialog-sessions.js';
 const { sessions } = shared;
 
 function lockStyle(style, properties) {
