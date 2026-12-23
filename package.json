@@ -1,6 +1,6 @@
 {
   "name": "nano-lightbox",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "description": "Native dialog modals, drawers and mixed media galleries without runtime dependencies",
   "license": "MIT",
