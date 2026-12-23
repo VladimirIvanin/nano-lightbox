@@ -8,7 +8,14 @@ test('modal only loads core, restores scroll and focus through every close route
   await trigger.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);
   await trigger.click();
-  await expect(page.locator('dialog')).toBeFocused();
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.evaluate(node => node.contains(document.activeElement))).toBe(false);
+  await page.keyboard.press('Tab');
+  await expect.poll(() => dialog.evaluate(node => ({
+    inside: node.contains(document.activeElement),
+    element: document.activeElement.tagName
+  }))).toMatchObject({ inside: true });
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).not.toBeVisible();
   await expect(page.locator('dialog')).not.toHaveAttribute('autofocus', '');
@@ -72,7 +79,8 @@ test('mobile modal and drawer fit the visible viewport above the keyboard', asyn
   await page.goto('/examples/menu.html');
   await page.getByRole('button', { name: 'Меню', exact: true }).click();
   const drawer = page.locator('#menu');
-  await expect(drawer).toBeFocused();
+  await expect(drawer).toBeVisible();
+  await expect.poll(() => drawer.evaluate(node => node.contains(document.activeElement))).toBe(false);
   await page.evaluate(() => {
     const viewport = Object.assign(new EventTarget(), { height: 300, offsetTop: 100, scale: 1 });
     const current = window.visualViewport;

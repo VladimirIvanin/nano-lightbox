@@ -102,7 +102,7 @@ td:first-child { color: var(--ink); }
 .page-footer a { text-decoration: none; }
 .example-dialog { width: 480px; --nl-radius: 12px; --nl-padding: 32px; --nl-color: #20242c; --nl-backdrop: rgb(16 24 40 / .5); }
 .dialog-top { display: flex; gap: 24px; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-.icon-button { background: transparent; color: var(--ink); border: 1px solid var(--line); width: 36px; height: 36px; font: 24px/1 sans-serif; border-radius: 6px; }
+.icon-button { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
 .icon-button:hover { background: var(--paper); }
 .example-dialog h2 { font-size: 28px; }
 .example-dialog p { font-size: 15px; }

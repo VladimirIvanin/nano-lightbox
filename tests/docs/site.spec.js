@@ -11,7 +11,13 @@ test('GitHub Pages subdirectory loads documentation, size data and browser examp
   await page.getByRole('button', { name: /Открыть модалку/ }).click();
   await expect(page.locator('#demo-modal')).toBeVisible();
   await expect(page.locator('#demo-modal')).toHaveAttribute('data-nl-motion', 'slide-up');
-  await page.keyboard.press('Escape');
+  const close = page.locator('#demo-modal').getByRole('button', { name: 'Закрыть окно' });
+  const button = await close.boundingBox();
+  const icon = await close.locator('svg').boundingBox();
+  expect(icon.x + icon.width / 2).toBeCloseTo(button.x + button.width / 2, 0);
+  expect(icon.y + icon.height / 2).toBeCloseTo(button.y + button.height / 2, 0);
+  await close.click();
+  await expect(page.locator('#demo-modal')).not.toBeVisible();
   await page.getByRole('link', { name: 'Инстансы', exact: true }).click();
   await page.getByText('Фото A1', { exact: true }).click();
   await expect(page.locator('.nl-gallery [aria-live]')).toHaveText('1 / 2');

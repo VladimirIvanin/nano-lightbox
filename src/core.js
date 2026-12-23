@@ -33,7 +33,7 @@ export function open(dialog, opener = document.activeElement) {
   release(dialog);
   const x = scrollX;
   const y = scrollY;
-  // Focus the dialog itself unless its markup opts in to a descendant.
+  // Keep the native opening steps from focusing the first field implicitly.
   const focusDialog = !dialog.hasAttribute('autofocus') &&
     !Array.from(dialog.querySelectorAll('[autofocus]')).some(node => node.closest('dialog') === dialog);
   const addTabIndex = focusDialog && !dialog.hasAttribute('tabindex');
@@ -44,9 +44,9 @@ export function open(dialog, opener = document.activeElement) {
   if (focusDialog) dialog.setAttribute('autofocus', '');
   if (addTabIndex) dialog.tabIndex = -1;
   try { dialog.showModal(); }
-  catch (error) { restoreFocusAttributes(); throw error; }
+  finally { restoreFocusAttributes(); }
   if (!dialog.isConnected) dialog.close();
-  if (!dialog.open) { restoreFocusAttributes(); return; }
+  if (!dialog.open) return;
   if (!sessions.size) {
     const { body, documentElement: root } = document;
     const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
@@ -68,7 +68,6 @@ export function open(dialog, opener = document.activeElement) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
   sessions.set(dialog, { opener, controller });
-  if (focusDialog) options.signal.addEventListener('abort', restoreFocusAttributes, { once: true });
   if (dialog.matches('[data-nl-modal], [data-nl-drawer]')) fitViewport(dialog, options);
   dialog.addEventListener('close', () => { if (!dialog.open) release(dialog); }, options);
   if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
@@ -87,7 +86,7 @@ export function open(dialog, opener = document.activeElement) {
     }, options);
     dialog.addEventListener('pointercancel', () => { pressed = null; }, options);
   }
-  if (focusDialog && document.activeElement !== dialog) dialog.focus({ preventScroll: true });
+  if (focusDialog && dialog.contains(document.activeElement)) document.activeElement.blur();
 }
 
 function fitViewport(dialog, options) {
