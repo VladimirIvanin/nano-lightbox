@@ -1,6 +1,7 @@
-import { open, close } from './core.js';
+import { open, close, release } from './core.js';
 import { resolveMedia } from './providers.js';
 import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
+import { afterGalleryExit, stopGalleryPlayers } from './gallery-exit.js';
 
 let active;
 let opening = false;
@@ -15,12 +16,14 @@ export async function openGallery(trigger, options = {}) {
     const links = group ? [...document.querySelectorAll('a[data-nl-gallery]')].filter(link => link.dataset.nlGallery === group && ![...(scopes?.keys() || [])].some(root => root.contains(link))) : [trigger];
     let index = links.indexOf(trigger);
     if (index < 0) throw new Error('Gallery trigger must be in the document');
+    const lifetime = new AbortController();
+    const events = { signal: lifetime.signal };
     const dialog = document.createElement('dialog');
     dialog.className = 'nl-gallery';
     dialog.setAttribute('aria-label', trigger.dataset.nlLabel || 'Media gallery');
     const { track, caption, updateControls } = createGalleryShell(dialog, galleryAppearance(trigger, options), {
       close: 'Close gallery', previous: 'Previous slide', next: 'Next slide'
-    }, { dismiss: () => close(dialog), previous: () => go(index - 1), next: () => go(index + 1) }, links.length);
+    }, { dismiss, previous: () => go(index - 1), next: () => go(index + 1) }, links.length, lifetime.signal);
     const slides = links.map(() => {
       const slide = document.createElement('div');
       slide.className = 'nl-slide';
@@ -83,7 +86,7 @@ export async function openGallery(trigger, options = {}) {
     }
 
     function go(selected) {
-      if (selected < 0 || selected >= links.length) return;
+      if (!dialog.open || selected < 0 || selected >= links.length) return;
       select(selected);
       track.scrollTo({ left: selected * track.clientWidth, behavior: reduced() ? 'instant' : 'smooth' });
     }
@@ -92,35 +95,48 @@ export async function openGallery(trigger, options = {}) {
     track.addEventListener('scroll', () => {
       clearTimeout(timer);
       timer = setTimeout(() => select(Math.max(0, Math.min(links.length - 1, Math.round(track.scrollLeft / track.clientWidth)))), 140);
-    });
+    }, events);
     dialog.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, video, iframe, [contenteditable]')) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         go(index + (event.key === 'ArrowRight' ? 1 : -1));
       }
-    });
+    }, events);
     const observer = new ResizeObserver(() => {
       track.scrollTo({ left: index * track.clientWidth, behavior: 'instant' });
     });
-    dialog.addEventListener('close', () => {
+    const session = { close: dismiss, parent: trigger.closest('dialog[open]') };
+    function dismiss() {
+      if (dialog.open) close(dialog);
+      finish();
+      return true;
+    }
+    function finish() {
+      if (lifetime.signal.aborted) return;
+      lifetime.abort();
+      release(dialog);
       clearTimeout(timer);
       observer.disconnect();
-      slides.forEach(clear);
-      dialog.remove();
       if (active === dialog) active = undefined;
-    }, { once: true });
+      if (galleries.active === session) galleries.active = null;
+      stopGalleryPlayers(dialog);
+      afterGalleryExit(dialog, () => {
+        slides.forEach(clear);
+        dialog.remove();
+      });
+    }
     if (trigger.closest('[data-nl-thumbs]')) {
       const { createThumbs } = await import('./thumbs.js');
       updateThumbs = createThumbs(dialog.querySelector('.nl-thumbs-slot') || dialog, links, go);
     }
     if (galleries.active && !galleries.active.close('replace')) { observer.disconnect(); return; }
     document.body.append(dialog);
-    active = dialog;
-    const session = { close() { close(dialog); dialog.dispatchEvent(new Event('close')); return true; } };
-    galleries.active = session;
-    dialog.addEventListener('close', () => { if (galleries.active === session) galleries.active = null; }, { once: true });
     open(dialog, trigger);
+    active = dialog;
+    galleries.active = session;
+    dialog.addEventListener('close', () => { if (!dialog.open) finish(); }, events);
+    session.parent?.addEventListener('close', dismiss, events);
     guardGalleryEscape(dialog, trigger);
     select(index);
     track.scrollTo({ left: index * track.clientWidth, behavior: 'instant' });

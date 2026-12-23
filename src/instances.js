@@ -1,6 +1,7 @@
 import { open as openDialog, close as closeDialog, release } from './core.js';
 import { resolveMedia } from './providers.js';
 import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
+import { afterGalleryExit, stopGalleryPlayers } from './gallery-exit.js';
 
 // Shared by ESM and classic-script builds, including repeated script loads.
 const registry = globalThis[Symbol.for('nano-lightbox.instances')] ||= { scopes: new Map() };
@@ -85,6 +86,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
   let options = { closedby: 'any', returnFocus: true, selector: 'a[data-nl-gallery]', ...initial, labels: { ...initial.labels }, ...(initial.items ? { items: initial.items.map(item => ({ ...item })) } : {}) };
   let applied, dialog = isGallery ? null : container, state = 'closed', pending, generation = 0;
   let items = [], index = -1, trigger, parent, view, lifecycle;
+  const exits = new Set();
   let listeners = new Map();
   const target = new EventTarget();
   const controller = {
@@ -157,6 +159,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
     },
     close(reason = 'api', force = false) {
       if (state === 'closed' || state === 'destroyed') return true;
+      if (state === 'open' && !dialog.open) { finish('native'); return true; }
       if (!force && !emit('beforeclose', { reason }, true)) return false;
       const child = galleries.active;
       if (!isGallery && child?.parent === dialog && !child.close('parent', force)) return false;
@@ -167,6 +170,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
     destroy() {
       if (state === 'destroyed') return;
       controller.close('destroy', true);
+      for (const remove of exits) remove();
       state = 'destroyed';
       emit('destroy');
       for (const name of listeners.keys()) controller.off(name);
@@ -195,11 +199,24 @@ function createController(scope, container, initial, isGallery, unregister, owns
     if (!isGallery && galleries.active?.parent === dialog) galleries.active.close('parent', true);
     const closedDialog = dialog;
     lifecycle?.abort();
-    view?.destroy(); view = null;
-    if (dialog) { if (dialog.open) closeDialog(dialog); else release(dialog); }
+    const closedView = view;
+    view = null;
     state = 'closed';
     if (galleries.active === controller) galleries.active = null;
-    if (isGallery) { dialog?.remove(); dialog = null; }
+    if (isGallery) dialog = null;
+    if (closedDialog) { if (closedDialog.open) closeDialog(closedDialog); else release(closedDialog); }
+    if (isGallery && closedDialog) {
+      closedView?.stop();
+      stopGalleryPlayers(closedDialog);
+      const remove = () => {
+        if (!exits.delete(remove)) return;
+        closedView?.destroy();
+        closedDialog.remove();
+      };
+      exits.add(remove);
+      if (state === 'destroyed' || reason === 'destroy' || reason === 'error') remove();
+      else afterGalleryExit(closedDialog, remove);
+    }
     emit('close', { reason, dialog: closedDialog });
     parent = trigger = null;
   }
@@ -249,7 +266,7 @@ function renderGallery(dialog, items, options, select, error, close) {
   let current = -1, timer;
   const { track, caption, dismiss, previous, next, updateControls } = createGalleryShell(dialog, options, labels, {
     dismiss: close, previous: () => select(current - 1), next: () => select(current + 1)
-  }, items.length);
+  }, items.length, abort.signal);
   const slides = items.map(() => { const node = document.createElement('div'); node.className = 'nl-slide'; node.inert = true; track.append(node); return node; });
   const thumbs = [];
   if (options.thumbs) {
@@ -297,8 +314,14 @@ function renderGallery(dialog, items, options, select, error, close) {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); select(current + (event.key === 'ArrowRight' ? 1 : -1)); }
   }, { signal: abort.signal });
   const observer = new ResizeObserver(() => { if (current >= 0) go(current); }); observer.observe(track);
+  function stop() {
+    abort.abort();
+    clearTimeout(timer);
+    observer.disconnect();
+  }
   return {
     go,
+    stop,
     focusRole(element) {
       if (element === previous) return 'previous';
       if (element === next) return 'next';
@@ -310,6 +333,6 @@ function renderGallery(dialog, items, options, select, error, close) {
       const button = candidates[role]?.find(button => button && !button.disabled && !button.hidden) || dismiss;
       button.focus({ preventScroll: true });
     },
-    destroy() { abort.abort(); clearTimeout(timer); observer.disconnect(); slides.forEach(clear); }
+    destroy() { stop(); slides.forEach(clear); }
   };
 }

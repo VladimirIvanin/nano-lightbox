@@ -33,7 +33,7 @@ export function guardGalleryEscape(dialog, trigger) {
 }
 
 // Both entry points use the same chrome; templates replace only this shell.
-export function createGalleryShell(dialog, options, labels, actions, length) {
+export function createGalleryShell(dialog, options, labels, actions, length, signal) {
   const template = typeof options.template === 'string' ? document.querySelector(options.template) : options.template;
   if (options.template && !(template instanceof HTMLTemplateElement)) throw new TypeError('Gallery template must be a <template> or its selector');
   if (template) dialog.append(template.content.cloneNode(true));
@@ -54,7 +54,7 @@ export function createGalleryShell(dialog, options, labels, actions, length) {
     button.setAttribute('aria-label', label);
     button.title = label;
     if (!button.innerHTML.trim()) button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
-    button.addEventListener('click', actions[name]);
+    button.addEventListener('click', actions[name], { signal });
   }
   parts.dismiss.autofocus = true;
   parts.previous.hidden = parts.next.hidden = length === 1;
@@ -64,15 +64,16 @@ export function createGalleryShell(dialog, options, labels, actions, length) {
   // but never close after a swipe or a drag starting on media.
   let pressed;
   const empty = event => event.target === parts.track || event.target.classList.contains('nl-slide');
-  parts.track.addEventListener('pointerdown', event => { pressed = event.button === 0 && empty(event) ? event : null; });
-  parts.track.addEventListener('pointercancel', () => { pressed = null; });
+  parts.track.addEventListener('pointerdown', event => { pressed = event.button === 0 && empty(event) ? event : null; }, { signal });
+  parts.track.addEventListener('pointercancel', () => { pressed = null; }, { signal });
   parts.track.addEventListener('pointerup', event => {
     const start = pressed;
     pressed = null;
     if (start?.pointerId === event.pointerId && empty(event) && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 8 && dialog.getAttribute('closedby')?.toLowerCase() === 'any' && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) actions.dismiss();
-  });
+  }, { signal });
   if (options.className) dialog.classList.add(...options.className.trim().split(/\s+/).filter(Boolean));
   dialog.dataset.nlTheme = options.theme || 'dark';
+  if (options.motion) dialog.dataset.nlMotion = options.motion;
   return { ...parts, updateControls(index) {
     const focused = document.activeElement;
     parts.count.textContent = `${index + 1} / ${length}`;
@@ -87,7 +88,7 @@ export function createGalleryShell(dialog, options, labels, actions, length) {
 
 export function galleryAppearance(trigger, options = {}) {
   const inherited = {};
-  for (const name of ['theme', 'template', 'class']) {
+  for (const name of ['theme', 'template', 'class', 'motion']) {
     inherited[name === 'class' ? 'className' : name] = trigger.closest(`[data-nl-${name}]`)?.getAttribute(`data-nl-${name}`);
   }
   return { ...inherited, ...options };

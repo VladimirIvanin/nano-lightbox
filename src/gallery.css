@@ -18,6 +18,8 @@ dialog.nl-gallery {
   padding-bottom: max(var(--nl-gallery-padding, 16px), env(safe-area-inset-bottom));
   border-radius: 0;
   overflow: hidden;
+  flex-direction: column;
+  gap: 12px;
   font: 14px/1.5 system-ui, sans-serif;
 }
 .nl-gallery[data-nl-theme="light"] {
@@ -28,7 +30,7 @@ dialog.nl-gallery {
   --nl-control-hover: #dedede;
   color-scheme: light;
 }
-.nl-gallery[open] { display: flex; flex-direction: column; gap: 12px; }
+.nl-gallery[open] { display: flex; }
 .nl-gallery button {
   display: inline-flex;
   align-items: center;

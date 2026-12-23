@@ -1,0 +1,120 @@
+import { test, expect } from '@playwright/test';
+
+test.use({ reducedMotion: 'no-preference' });
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/motion-test.html', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html>
+      <link rel="stylesheet" href="/dist/core.css">
+      <link rel="stylesheet" href="/dist/gallery.css">
+      <style>dialog { --nl-duration: 300ms; }</style>
+      <button data-nl-open="modal">Open</button>
+      <dialog id="modal" data-nl-modal aria-label="Example">
+        <form method="dialog"><button value="done">Done</button></form>
+      </dialog>
+      <section data-nl-motion="slide-down">
+        <a href="/examples/assets/one.svg" data-nl-gallery>Photo</a>
+      </section>
+      <script type="module" src="/dist/auto.js"></script>`
+  }));
+  await page.goto('/motion-test.html');
+});
+
+test('panel and backdrop animate on entry with native form close and exit fallback', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const dialog = document.querySelector('#modal');
+    const opener = document.querySelector('[data-nl-open]');
+    const entrySupported = 'CSSStartingStyleRule' in window;
+    const exitSupported = CSS.supports('overlay', 'auto');
+    const samples = [];
+    for (const motion of ['scale', 'slide-up', 'slide-down']) {
+      dialog.dataset.nlMotion = motion;
+      opener.focus();
+      opener.click();
+      const entries = dialog.getAnimations({ subtree: true });
+      const panel = entries.find(animation => animation.transitionProperty === 'transform');
+      const start = new DOMMatrix(panel?.effect.getKeyframes()[0].transform);
+      const backdropIn = getComputedStyle(dialog, '::backdrop').opacity;
+      await Promise.all(entries.map(animation => animation.finished));
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+      dialog.querySelector('button').click();
+      const exits = dialog.getAnimations({ subtree: true });
+      const exitPanel = exits.find(animation => animation.transitionProperty === 'transform');
+      const end = new DOMMatrix(exitPanel?.effect.getKeyframes().at(-1).transform);
+      const backdropOut = getComputedStyle(dialog, '::backdrop').opacity;
+      const displayedOnExit = getComputedStyle(dialog).display !== 'none';
+      await closed;
+      samples.push({
+        open: dialog.open, value: dialog.returnValue, focus: document.activeElement === opener,
+        start: [start.a, Math.sign(start.f)], end: [end.a, Math.sign(end.f)],
+        backdropIn, backdropOut, displayedOnExit
+      });
+      await Promise.all(exits.map(animation => animation.finished));
+    }
+    return { entrySupported, exitSupported, samples };
+  });
+  for (const [index, sample] of result.samples.entries()) {
+    expect(sample).toMatchObject({ open: false, value: 'done', focus: true });
+    if (result.entrySupported) {
+      expect(sample.start[0]).toBeLessThan(1);
+      expect(sample.start[1]).toBe([0, 1, -1][index]);
+      expect(Number(sample.backdropIn)).toBeLessThan(1);
+    }
+    expect(sample.displayedOnExit).toBe(result.exitSupported);
+    if (result.exitSupported) {
+      expect(sample.end[0]).toBeLessThan(1);
+      expect(sample.end[1]).toBe([0, 1, -1][index]);
+      if (result.entrySupported) expect(sample.end).toEqual(sample.start);
+      expect(Number(sample.backdropOut)).toBeGreaterThan(0);
+    }
+  }
+});
+
+for (const api of ['auto', 'scoped']) {
+  test(`${api} gallery preserves its exit and can reopen immediately`, async ({ page }) => {
+    if (api === 'scoped') await page.evaluate(async () => {
+      const { createScope } = await import('/dist/instances.js');
+      const section = document.querySelector('section');
+      window.gallery = createScope(section).gallery(section, { motion: 'scale' });
+    });
+    const link = page.getByText('Photo', { exact: true });
+    await link.click();
+    const dialog = page.locator('.nl-gallery[open]');
+    await expect(dialog).toHaveAttribute('data-nl-motion', api === 'auto' ? 'slide-down' : 'scale');
+    await expect(dialog.locator('img')).toBeVisible();
+    await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+
+    const result = await dialog.evaluate(async (element, api) => {
+      let nativeCloses = 0;
+      element.addEventListener('close', () => nativeCloses++);
+      const closed = new Promise(resolve => element.addEventListener('close', resolve, { once: true }));
+      if (api === 'scoped') element.querySelector('.nl-dismiss').click();
+      else element.close();
+      await closed;
+      const transitions = element.getAnimations({ subtree: true });
+      const result = {
+        supported: CSS.supports('overlay', 'auto'),
+        nativeCloses,
+        connected: element.isConnected,
+        image: Boolean(element.querySelector('img')),
+        locked: document.body.style.position,
+        openerFocused: document.activeElement.textContent === 'Photo'
+      };
+      document.querySelector('section a').click();
+      await Promise.allSettled(transitions.map(animation => animation.finished));
+      return result;
+    }, api);
+
+    expect(result).toMatchObject({ nativeCloses: 1, locked: '', openerFocused: true });
+    expect(result.connected).toBe(result.supported);
+    if (result.supported) expect(result.image).toBe(true);
+    await expect(dialog).toHaveCount(1);
+    await expect(page.locator('.nl-gallery')).toHaveCount(1);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.nl-gallery')).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
+}

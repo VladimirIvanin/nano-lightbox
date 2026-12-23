@@ -10,6 +10,7 @@ test('GitHub Pages subdirectory loads documentation, size data and browser examp
   await expect(page.locator('[data-size="core"]').first()).toHaveText(core < 1024 ? `${core} B` : `${(core / 1024).toFixed(2)} KiB`);
   await page.getByRole('button', { name: /Открыть модалку/ }).click();
   await expect(page.locator('#demo-modal')).toBeVisible();
+  await expect(page.locator('#demo-modal')).toHaveAttribute('data-nl-motion', 'slide-up');
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Инстансы', exact: true }).click();
   await page.getByText('Фото A1', { exact: true }).click();

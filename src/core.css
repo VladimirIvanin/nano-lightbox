@@ -1,4 +1,4 @@
-dialog[data-nl-modal], dialog[data-nl-drawer], dialog.nl-gallery {
+dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
   box-sizing: border-box;
   border: 0;
   padding: var(--nl-padding, 1.5rem);
@@ -10,16 +10,13 @@ dialog[data-nl-modal], dialog[data-nl-drawer], dialog.nl-gallery {
   color: var(--nl-color, #171717);
   overflow: auto;
   overscroll-behavior: contain;
-  opacity: 0;
-  transform: translateY(.5rem);
-  transition-property: opacity, transform, display, overlay;
-  transition-duration: var(--nl-duration, 180ms);
-  transition-behavior: allow-discrete;
 }
-dialog[data-nl-modal][open], dialog[data-nl-drawer][open], dialog.nl-gallery[open] { opacity: 1; transform: none; }
-dialog[data-nl-modal]::backdrop, dialog[data-nl-drawer]::backdrop, dialog.nl-gallery::backdrop {
+dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
   background: var(--nl-backdrop, rgb(0 0 0 / .65));
 }
+dialog[data-nl-motion="scale"] { --nl-from: scale(.97); }
+dialog[data-nl-motion="slide-up"] { --nl-from: translateY(.75rem) scale(.985); }
+dialog[data-nl-motion="slide-down"] { --nl-from: translateY(-.75rem) scale(.985); }
 dialog[data-nl-drawer] {
   margin: 0;
   inset-block: 0;
@@ -33,18 +30,37 @@ dialog[data-nl-drawer] {
   border-radius: 0;
   overflow-y: auto;
   padding-block: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-bottom));
-  transform: translateX(-100%);
+  --nl-from: translateX(-100%);
 }
-dialog[data-nl-drawer="end"] { inset-inline-start: auto; inset-inline-end: 0; transform: translateX(100%); }
-:dir(rtl)[data-nl-drawer="start"] { transform: translateX(100%); }
-:dir(rtl)[data-nl-drawer="end"] { transform: translateX(-100%); }
-@starting-style {
-  dialog[data-nl-modal][open], dialog.nl-gallery[open] { opacity: 0; transform: translateY(.5rem); }
-  dialog[data-nl-drawer][open] { transform: translateX(-100%); }
-  dialog[data-nl-drawer="end"][open] { transform: translateX(100%); }
-  :dir(rtl)[data-nl-drawer="start"][open] { transform: translateX(100%); }
-  :dir(rtl)[data-nl-drawer="end"][open] { transform: translateX(-100%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  dialog[data-nl-modal], dialog[data-nl-drawer], dialog.nl-gallery { transition: none; }
+dialog[data-nl-drawer="end"] { inset-inline-start: auto; inset-inline-end: 0; --nl-from: translateX(100%); }
+dialog[data-nl-drawer]:dir(rtl) { --nl-from: translateX(100%); }
+dialog[data-nl-drawer="end"]:dir(rtl) { --nl-from: translateX(-100%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (overlay: auto) {
+    dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery),
+    dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
+      transition-behavior: allow-discrete;
+    }
+  }
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery),
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
+    transition-duration: var(--nl-duration, 180ms);
+    transition-property: opacity, display, overlay;
+  }
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
+    transition-property: opacity, display, overlay, transform;
+  }
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open])),
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]))::backdrop {
+    opacity: 0;
+    pointer-events: none;
+  }
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open])) {
+    transform: var(--nl-from, translateY(.5rem));
+  }
+  @starting-style {
+    dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where([open]) { opacity: 0; transform: var(--nl-from, translateY(.5rem)); }
+    dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where([open])::backdrop { opacity: 0; }
+  }
 }
