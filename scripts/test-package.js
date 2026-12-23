@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { runInNewContext } from 'node:vm';
@@ -13,7 +13,7 @@ mkdirSync(directory, { recursive: true });
 const [packed] = JSON.parse(execFileSync(process.execPath, [npm, 'pack', '--ignore-scripts', '--json', '--pack-destination', directory], { encoding: 'utf8' }));
 const files = packed.files.map(file => file.path);
 for (const path of ['LICENSE', 'README.md', 'dist/instances.js', 'dist/auto.js', 'browser-build/nano-lightbox.min.js', 'browser-build/nano-lightbox.min.js.gz', 'browser-build/nano-lightbox.css']) assert(files.includes(path), `Missing ${path}`);
-assert(!files.some(file => /^(src|tests|scripts|site-dist|node_modules|\.github)\//.test(file)), 'Development files must not enter the package');
+assert(!files.some(file => /^(src|types|tests|scripts|site-dist|node_modules|\.github)\//.test(file)), 'Development files must not enter the package');
 const consumer = join(directory, 'consumer');
 mkdirSync(consumer);
 writeFileSync(join(consumer, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
@@ -41,4 +41,10 @@ for (const specifier of ['nano-lightbox', 'nano-lightbox/core.css', 'nano-lightb
 assert.equal(resolveMedia('https://example.com/photo.jpg').type, 'image');
 `);
 execFileSync(process.execPath, [join(consumer, 'smoke.mjs')], { stdio: 'inherit' });
+copyFileSync('tests/package-consumer.mts', join(consumer, 'smoke.mts'));
+const tsc = resolve('node_modules/typescript/bin/tsc');
+const common = ['--strict', '--noEmit', '--noUncheckedSideEffectImports', '--target', 'ES2022', 'smoke.mts'];
+for (const [module, resolution] of [['NodeNext', 'NodeNext'], ['ESNext', 'Bundler']]) {
+  execFileSync(process.execPath, [tsc, '--module', module, '--moduleResolution', resolution, ...common], { cwd: consumer, stdio: 'inherit' });
+}
 console.log(`Package verified: ${join(directory, packed.filename)}`);

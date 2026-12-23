@@ -1,7 +1,9 @@
 import { defineConfig } from '@playwright/test';
+const baseURL = `http://127.0.0.1:${process.env.NL_TEST_PORT || 4173}`;
 export default defineConfig({
   testDir: './tests/browser',
-  use: { baseURL: 'http://127.0.0.1:4173', reducedMotion: 'reduce' },
+  use: { baseURL, reducedMotion: 'reduce' },
+  workers: process.env.NL_TEST_WORKERS ? Number(process.env.NL_TEST_WORKERS) : undefined,
   projects: ['chromium', 'firefox', 'webkit'].map(browserName => ({ name: browserName, use: { browserName } })),
-  webServer: { command: 'node scripts/serve.js', url: 'http://127.0.0.1:4173/examples/modal.html', reuseExistingServer: !process.env.CI }
+  webServer: { command: 'node scripts/serve.js', url: `${baseURL}/examples/modal.html` }
 });

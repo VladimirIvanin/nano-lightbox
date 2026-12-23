@@ -24,6 +24,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "module": "./dist/auto.js",
+  "types": "./dist/auto.d.ts",
   "unpkg": "./browser-build/nano-lightbox.min.js",
   "jsdelivr": "./browser-build/nano-lightbox.min.js",
   "files": [
@@ -39,10 +40,22 @@
     "./providers": "./dist/providers.js",
     "./thumbs": "./dist/thumbs.js",
     "./instances": "./dist/instances.js",
-    "./nano-lightbox.js": "./dist/nano-lightbox.js",
-    "./browser-build/nano-lightbox.min.js": "./browser-build/nano-lightbox.min.js",
-    "./browser-build/nano-lightbox.css": "./browser-build/nano-lightbox.css",
-    "./*.css": "./dist/*.css"
+    "./nano-lightbox.js": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/nano-lightbox.js"
+    },
+    "./browser-build/nano-lightbox.min.js": {
+      "types": "./dist/browser.d.ts",
+      "default": "./browser-build/nano-lightbox.min.js"
+    },
+    "./browser-build/nano-lightbox.css": {
+      "types": "./dist/styles.d.ts",
+      "default": "./browser-build/nano-lightbox.css"
+    },
+    "./*.css": {
+      "types": "./dist/*.css.d.ts",
+      "default": "./dist/*.css"
+    }
   },
   "scripts": {
     "dev": "node scripts/serve.js",
@@ -59,6 +72,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
-    "esbuild": "^0.25.12"
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3"
   }
 }

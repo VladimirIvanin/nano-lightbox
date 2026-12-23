@@ -1,6 +1,6 @@
 import { open, close, release } from './core.js';
 import { createGalleryCarousel } from './gallery-carousel.js';
-import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
+import { createGalleryShell, galleryAppearance, guardNestedEscape, readGalleryLink } from './gallery-shell.js';
 import { afterGalleryExit, stopGalleryPlayers } from './gallery-exit.js';
 
 let active;
@@ -24,11 +24,7 @@ export async function openGallery(trigger, options = {}) {
     const shell = createGalleryShell(dialog, galleryAppearance(trigger, options), {
       close: 'Close gallery', previous: 'Previous slide', next: 'Next slide'
     }, { dismiss, previous: () => carousel.go(carousel.index - 1), next: () => carousel.go(carousel.index + 1) }, links.length, lifetime.signal);
-    const items = links.map(link => ({
-      src: link.href, type: link.dataset.nlType, embed: link.dataset.nlEmbed,
-      alt: link.dataset.nlAlt || link.querySelector('img')?.alt,
-      caption: link.dataset.nlCaption, thumb: link.dataset.nlThumb
-    }));
+    const items = links.map(readGalleryLink);
     let updateThumbs = () => {};
     if (trigger.closest('[data-nl-thumbs]')) {
       const { createThumbs } = await import('./thumbs.js');
@@ -64,7 +60,7 @@ export async function openGallery(trigger, options = {}) {
     galleries.active = session;
     dialog.addEventListener('close', () => { if (!dialog.open) finish(); }, events);
     session.parent?.addEventListener('close', dismiss, events);
-    guardGalleryEscape(dialog, trigger);
+    guardNestedEscape(dialog, trigger);
     carousel.go(index);
     return dialog;
   } finally {

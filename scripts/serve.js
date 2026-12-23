@@ -9,4 +9,4 @@ createServer(async (req, res) => {
   if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
   try { res.setHeader('Content-Type', types[extname(path)] || 'application/octet-stream'); res.end(await readFile(path)); }
   catch { res.writeHead(404).end(); }
-}).listen(4173, '127.0.0.1');
+}).listen(Number(process.env.NL_TEST_PORT || 4173), '127.0.0.1');

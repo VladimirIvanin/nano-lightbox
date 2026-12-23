@@ -17,3 +17,36 @@ test('GitHub Pages subdirectory loads documentation, size data and browser examp
   await expect(page.locator('.nl-gallery [aria-live]')).toHaveText('1 / 2');
   expect(errors).toEqual([]);
 });
+
+test('parameters navigation leads to a working example with nested dialogs', async ({ page }) => {
+  await page.goto('/site-dist/');
+  await page.getByRole('navigation', { name: 'Разделы документации' }).getByRole('link', { name: 'Параметры' }).click();
+  await expect(page).toHaveURL(/#parameters$/);
+  const section = page.locator('#parameters');
+  await expect(section.getByRole('heading', { name: 'Параметры' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Порядок слоёв' })).toBeVisible();
+  const example = await section.locator('.code-block code').textContent();
+  await page.route('**/site-dist/parameters-example.html', route => route.fulfill({
+    contentType: 'text/html; charset=utf-8', body: `<!doctype html><meta charset="utf-8">${example}`
+  }));
+  await page.goto('/site-dist/parameters-example.html');
+  await page.getByRole('button', { name: 'Открыть подробности' }).click();
+  const details = page.locator('#details');
+  await expect(details).toHaveAttribute('closedby', 'closerequest');
+  await expect(details).toHaveCSS('--nl-duration', '240ms');
+  const photo = page.getByRole('link', { name: 'Открыть фото' });
+  await photo.click();
+  const gallery = page.locator('dialog.details-gallery[open]');
+  await expect(gallery).toHaveAttribute('data-nl-theme', 'dark');
+  await expect(gallery).toHaveAttribute('data-nl-motion', 'slide-up');
+  await expect(gallery).toHaveCSS('--nl-surface', '#172033');
+  await gallery.getByRole('button', { name: 'Close gallery' }).click();
+  await expect(photo).toBeFocused();
+  await expect(details).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Открыть навигацию' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#navigation')).toBeVisible();
+  await page.getByRole('button', { name: 'Закрыть панель' }).click();
+  await expect(page.locator('#navigation')).toBeHidden();
+});

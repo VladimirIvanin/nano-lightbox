@@ -146,6 +146,8 @@ close(document.getElementById('contact'), 'cancel');
 
 Импорт `core` не устанавливает глобальных обработчиков. `open(dialog, opener?)` открывает готовый нативный диалог и блокирует прокрутку. Повторный вызов для открытого диалога ничего не делает. `close(dialog, value?)` использует нативное закрытие, событие `close` освобождает блокировку и возвращает фокус. Вызов `dialog.close()` и нативная форма также обрабатываются.
 
+Пока есть открытые окна, ядро следит за отсоединением диалогов в основном DOM документа. Удалённый диалог закрывается, а блокировка снимается после закрытия последнего окна. При переносе диалога или удалении из Shadow DOM сначала вызовите `close(dialog)`. Для удаления виджета с зарегистрированными контроллерами используйте `scope.destroy()`.
+
 ```js
 import { openGallery } from 'nano-lightbox/gallery';
 import { resolveMedia } from 'nano-lightbox/providers';
@@ -159,6 +161,50 @@ dialog?.addEventListener('nl:change', event => console.log(event.detail.index));
 `openGallery(trigger, options?)` возвращает `Promise<HTMLDialogElement | undefined>`. Триггер должен быть ссылкой в документе. Одновременно открывается одна галерея. Повторный вызов во время загрузки или показа возвращает `undefined`. При закрытии освобождаются фокус и прокрутка, воспроизведение останавливается. Элемент галереи удаляется из DOM по завершении или отмене CSS-переходов. Событие `nl:change` содержит индекс с нуля. `resolveMedia(source, {type?, embed?, base?})` возвращает `{type: 'image' | 'video' | 'iframe', src}` и выбрасывает исключение для запрещённых протоколов или неизвестного embed URL.
 
 `nano-lightbox/thumbs` экспортирует `createThumbs(dialog, links, go)`. Эта функция добавляет ленту и возвращает `update(index)` для синхронизации текущей кнопки. Обычно её загружает сама галерея.
+
+## Параметры
+
+| Компонент | HTML | JavaScript |
+| --- | --- | --- |
+| Модалка | `data-nl-modal`, `data-nl-motion` и `closedby` на `<dialog>`. `data-nl-open="id"` на кнопке открытия и `data-nl-close` внутри окна. | `open(dialog, opener?)` открывает готовое окно. `scope.modal(dialog, { closedby, returnFocus })` настраивает контроллер. |
+| Выдвижная панель | `data-nl-drawer="start"` или `"end"` и `closedby` на `<dialog>`. `--nl-drawer-width` задаёт ширину, по умолчанию `22rem`. | Тот же API, что у модалки. |
+| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
+
+`closedby` принимает `any` (по умолчанию, фон и Esc), `closerequest` (Esc) или `none` (кнопка и программное закрытие). Контроллер выставляет свой `closedby` при открытии. `returnFocus` по умолчанию включён. Для галереи тема по умолчанию `dark`, альтернатива `light`. `template` принимает селектор или элемент `<template>`. `motion` принимает `scale`, `slide-up` и `slide-down`. Явные JS-настройки оформления галереи имеют приоритет над соответствующими HTML-атрибутами.
+
+```html
+<link rel="stylesheet" href="./dist/core.css">
+<link rel="stylesheet" href="./dist/gallery.css">
+<style>
+  #details { --nl-duration: 240ms; --nl-backdrop: rgb(15 23 42 / .5); }
+  dialog.nl-gallery.details-gallery { --nl-surface: #172033; }
+</style>
+
+<section id="preview-widget">
+  <button data-nl-open="details">Открыть подробности</button>
+  <dialog id="details" data-nl-modal data-nl-motion="scale" aria-label="Подробности">
+    <button data-nl-close autofocus>Закрыть окно</button>
+    <div id="details-photos" data-nl-theme="light">
+      <a href="./examples/assets/lake.jpg" data-nl-gallery="details">Открыть фото</a>
+    </div>
+  </dialog>
+</section>
+
+<script type="module">
+  import { createScope } from './dist/instances.js';
+
+  const root = document.querySelector('#preview-widget');
+  const scope = createScope(root);
+  scope.modal(root.querySelector('#details'), { closedby: 'closerequest' });
+  scope.gallery(root.querySelector('#details-photos'), {
+    theme: 'dark', className: 'details-gallery', motion: 'slide-up'
+  });
+</script>
+```
+
+Пример HTML работает рядом с каталогами `dist` и `examples`. Контроллер читает настройки при открытии. `setOptions()` применяется при следующем открытии, `refresh()` перечитывает текущие ссылки, `setItems()` сразу заменяет открытый список. `--nl-duration` задаёт время анимации окна и фона (по умолчанию `180ms`), `--nl-backdrop` — цвет фона (`rgb(0 0 0 / .65)`). Сгенерированной галерее задавайте CSS через её класс.
+
+`showModal()` помещает диалог в верхний слой браузера. Последний открытый диалог виден выше предыдущих. Обычный `z-index` страницы не меняет порядок нативных диалогов, а внутри диалога управляет порядком его элементов. Для выпадающих меню и уведомлений задайте сам диалог контейнером или порталом, если компонент поддерживает выбор места рендера. [Параметры и пример с панелью](https://vladimirivanin.github.io/nano-lightbox/#parameters) · [Верхний слой на MDN](https://developer.mozilla.org/en-US/docs/Glossary/Top_layer)
 
 ## Инстансы
 
@@ -236,6 +282,12 @@ gallery.setItems([{ src: '/other.jpg', caption: 'Новый вариант' }]);
 Методы галереи: `goTo(index)`, `next()`, `prev()`, `refresh()`, `setItems(items)`. На краях переход останавливается; некорректный индекс игнорируется. `refresh` перечитывает DOM, сохраняя выбранную ссылку или выбирая первую оставшуюся. `setItems` переключает контроллер в режим массива, копирует список и выбирает первый элемент. Пустой список принудительно закрывает окно. Для возврата к DOM установите `setOptions({ items: null })` перед следующим открытием. `index` и `items` доступны для чтения; `items` возвращает копии объектов.
 
 `on(name, handler, { once?, signal? })` возвращает функцию отписки, `off(name, handler?)` снимает соответствующие подписки. События: `beforeopen`, `open`, `change`, `beforeclose`, `close`, `destroy`, `error`. Callback получает CustomEvent с `detail: { controller, scope, dialog, index, item, element, reason?, error? }`. `beforeopen` и `beforeclose` отменяются через `event.preventDefault()`. При первом показе идут `open`, затем `change`; подтверждение того же индекса после Scroll Snap не создаёт повторное событие. Подписки сохраняются между открытиями. `reason` у закрытия: `api`, `button`, `cancel`, `native`, `replace`, `parent`, `empty`, `destroy`, `error` либо пользовательская строка.
+
+При нажатии Esc внутри верхнего scoped-диалога библиотека направляет запрос на закрытие в его контроллер. Удержание клавиши не повторяет запрос. Нативный `dialog.close()` и отправка формы `method="dialog"` закрывают окно сразу с причиной `native`. Браузер может отправить неотменяемый `cancel` для системного запроса на закрытие, например жеста «Назад» на мобильном. В таком запросе браузер определяет возможность отмены. [Спецификация CloseWatcher](https://html.spec.whatwg.org/multipage/interaction.html#close-watcher)
+
+### TypeScript
+
+Декларации входят в npm-пакет. Типы контроллеров, настроек и событий доступны из `nano-lightbox/instances`. Для обычного `<script>` добавьте в декларации приложения `import 'nano-lightbox/browser-build/nano-lightbox.min.js'`, чтобы типизировать `window.NanoLightbox`.
 
 ### Очистка
 
@@ -327,6 +379,6 @@ npx playwright install chromium firefox webkit
 npm run check
 ```
 
-Сборка завершается ошибкой при превышении 1024 байт для ядра, 6912 байт для компактной полной JS-поставки с темами и шаблонами или 2304 байт для суммы CSS-файлов ESM-поставки. В версии 0.2.0 два последних лимита выросли на 12,5% для плавной навигации и переходов диалогов. Расширенный ESM-граф `instances` и самостоятельный script имеют отдельные лимиты по 10240 байт gzip. Размеры отражаются в `dist/sizes.json`. CI устанавливает три браузера и выполняет те же проверки.
+Сборка завершается ошибкой при превышении 1152 байт для ядра, 6912 байт для компактной полной JS-поставки с темами и шаблонами или 2304 байт для суммы CSS-файлов ESM-поставки. Лимит ядра увеличен с 1024 байт для автоматической очистки удалённых диалогов. Расширенный ESM-граф `instances` и самостоятельный script имеют отдельные лимиты по 10240 байт gzip. Размеры отражаются в `dist/sizes.json`. CI устанавливает три браузера и выполняет те же проверки.
 
 Автотесты покрывают преобразование URL всех пяти сервисов и сохранение ключей, жизненный цикл медиа, фокус, прокрутку, закрытие диалога разными способами, переключение меню на desktop, синхронизацию слайдов и миниатюр. Сторонние плееры в браузерных тестах подменяются ответами, чтобы проверки не зависели от сети. Воспроизведение реальных роликов всех сервисов и прогоны на физических iPhone/Android остаются обязательной ручной проверкой перед выпуском.

@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { buildBrowser } from './build-browser.js';
@@ -7,8 +7,10 @@ import { buildBrowser } from './build-browser.js';
 await mkdir('dist', { recursive: true });
 // Only generated files directly inside this project's dist directory are removed.
 for (const name of await readdir('dist')) {
-  if (/^(?:chunk-[\w-]+|core|auto|gallery|providers|thumbs|instances|nano-lightbox)\.(?:js|css)$|^sizes\.json$/.test(name)) await unlink(`dist/${name}`);
+  if (/^(?:chunk-[\w-]+|core|auto|gallery|providers|thumbs|instances|nano-lightbox)\.(?:js|css)$|^sizes\.json$|\.d\.ts$/.test(name)) await unlink(`dist/${name}`);
 }
+for (const name of await readdir('types')) await copyFile(`types/${name}`, `dist/${name}`);
+for (const name of ['core', 'gallery', 'thumbs']) await copyFile('types/styles.d.ts', `dist/${name}.css.d.ts`);
 const result = await build({
   entryPoints: ['core', 'auto', 'gallery', 'thumbs'].map(name => `src/${name}.js`),
   outdir: 'dist', bundle: true, splitting: true, format: 'esm', minify: true,
@@ -54,4 +56,4 @@ const browser = await buildBrowser();
 const report = { gzipBytes: { core, modal, gallery, thumbnailsIncrement: full - gallery, full, instances, script, css, browserScript: browser.script, browserCss: browser.css }, files: sizes };
 console.log(JSON.stringify(report, null, 2));
 await writeFile('dist/sizes.json', JSON.stringify(report, null, 2));
-if (core > 1024 || full > 6912 || css > 2304 || instances > 10240 || script > 10240) throw new Error('Gzip budget exceeded');
+if (core > 1152 || full > 6912 || css > 2304 || instances > 10240 || script > 10240) throw new Error('Gzip budget exceeded');

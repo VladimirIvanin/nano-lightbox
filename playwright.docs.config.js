@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
+const baseURL = `http://127.0.0.1:${process.env.NL_TEST_PORT || 4173}`;
 export default defineConfig({
   testDir: './tests/docs',
-  use: { baseURL: 'http://127.0.0.1:4173', reducedMotion: 'reduce' },
+  use: { baseURL, reducedMotion: 'reduce' },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
-  webServer: { command: 'node scripts/serve.js', url: 'http://127.0.0.1:4173/site-dist/', reuseExistingServer: !process.env.CI }
+  webServer: { command: 'node scripts/serve.js', url: `${baseURL}/site-dist/` }
 });

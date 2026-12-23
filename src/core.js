@@ -21,7 +21,10 @@ export function release(dialog) {
   const session = sessions.get(dialog);
   if (!sessions.delete(dialog)) return;
   session.controller.abort();
-  if (!sessions.size) shared.saved();
+  if (!sessions.size) {
+    shared.removals?.disconnect();
+    shared.saved();
+  }
   if (!sessions.size || [...sessions.keys()].pop().contains(session.opener)) session.opener?.focus({ preventScroll: true });
 }
 
@@ -31,6 +34,7 @@ export function open(dialog, opener = document.activeElement) {
   const x = scrollX;
   const y = scrollY;
   dialog.showModal();
+  if (!dialog.isConnected) { dialog.close(); return; }
   if (!sessions.size) {
     const { body, documentElement: root } = document;
     const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
@@ -44,6 +48,10 @@ export function open(dialog, opener = document.activeElement) {
       restoreRoot();
       scrollTo({ left: x, top: y, behavior: 'instant' });
     };
+    shared.removals ||= new MutationObserver(() => {
+      for (const dialog of sessions.keys()) if (!dialog.isConnected) close(dialog);
+    });
+    shared.removals.observe(document, { childList: true, subtree: true });
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };
@@ -57,7 +65,7 @@ export function open(dialog, opener = document.activeElement) {
       return event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
     };
     let pressed = null;
-    dialog.addEventListener('cancel', event => { if (mode() === 'none') event.preventDefault(); }, options);
+    dialog.addEventListener('cancel', event => { if (event.target === dialog && mode() === 'none') event.preventDefault(); }, options);
     dialog.addEventListener('pointerdown', event => { pressed = event.button === 0 && outside(event) ? event.pointerId : null; }, options);
     dialog.addEventListener('pointerup', event => {
       if (pressed === event.pointerId && outside(event) && mode() === 'any' && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) close(dialog);

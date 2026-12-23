@@ -1,4 +1,4 @@
-export function guardGalleryEscape(dialog, trigger) {
+export function guardNestedEscape(dialog, trigger, onEscape, shieldParent = true) {
   if (!trigger?.closest('dialog[open], [role="dialog"][aria-modal="true"]')) return;
   const lifetime = new AbortController();
   const capture = { capture: true, signal: lifetime.signal };
@@ -13,15 +13,16 @@ export function guardGalleryEscape(dialog, trigger) {
       event.preventDefault();
     } else {
       if (!dialog.open) { releaseEscape(); return; }
-      if (!event.composedPath().includes(dialog)) return;
+      if (event.composedPath().find(node => node instanceof HTMLDialogElement && node.open) !== dialog) return;
       escapeHeld = true;
+      onEscape?.(event);
     }
-    // Keep the browser's cancel action and shield the parent modal's keydown handler.
-    event.stopImmediatePropagation();
+    // A nested gallery also shields the host's own Escape handler.
+    if (shieldParent) event.stopImmediatePropagation();
   }, capture);
   window.addEventListener('keyup', event => {
     if (event.key === 'Escape' && escapeHeld) {
-      event.stopImmediatePropagation();
+      if (shieldParent) event.stopImmediatePropagation();
       releaseEscape();
     }
   }, capture);
@@ -30,6 +31,13 @@ export function guardGalleryEscape(dialog, trigger) {
     // A held Escape can still repeat after the gallery has closed.
     if (!escapeHeld) lifetime.abort();
   }, { once: true });
+}
+
+export function readGalleryLink(link) {
+  const image = link.querySelector('img');
+  const { nlType: type, nlEmbed: embed, nlCaption: caption, nlAlt, nlThumb } = link.dataset;
+  return { src: link.href, type, embed, caption, alt: nlAlt || image?.alt,
+    thumb: nlThumb || image?.currentSrc || image?.src, element: link };
 }
 
 // Both entry points use the same chrome; templates replace only this shell.

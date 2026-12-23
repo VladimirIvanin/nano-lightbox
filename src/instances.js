@@ -1,6 +1,6 @@
 import { open as openDialog, close as closeDialog, release } from './core.js';
 import { createGalleryCarousel } from './gallery-carousel.js';
-import { createGalleryShell, galleryAppearance, guardGalleryEscape } from './gallery-shell.js';
+import { createGalleryShell, galleryAppearance, guardNestedEscape, readGalleryLink } from './gallery-shell.js';
 import { afterGalleryExit, stopGalleryPlayers } from './gallery-exit.js';
 
 // Shared by ESM and classic-script builds, including repeated script loads.
@@ -85,7 +85,7 @@ export function createScope(root) {
 function createController(scope, container, initial, isGallery, unregister, owns) {
   let options = { closedby: 'any', returnFocus: true, selector: 'a[data-nl-gallery]', ...initial, labels: { ...initial.labels }, ...(initial.items ? { items: initial.items.map(item => ({ ...item })) } : {}) };
   let applied, dialog = isGallery ? null : container, state = 'closed', pending, generation = 0;
-  let items = [], index = -1, trigger, parent, view, lifecycle;
+  let items = [], index = -1, trigger, selection, parent, view, lifecycle, nativeCancel;
   const exits = new Set();
   let listeners = new Map();
   const target = new EventTarget();
@@ -114,6 +114,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
     },
     off(name, handler) { for (const [remove, fn] of listeners.get(name) || []) if (!handler || fn === handler) remove(); },
     open(input) {
+      if (state === 'open' && !dialog.open) finish(nativeReason());
       if (pending) return pending;
       if (state === 'destroyed') return Promise.resolve(false);
       if (state === 'open') return Promise.resolve(true);
@@ -122,15 +123,19 @@ function createController(scope, container, initial, isGallery, unregister, owns
       pending = Promise.resolve().then(() => {
         if (state !== 'opening' || token !== generation) return false;
         applied = { ...(isGallery ? galleryAppearance(input instanceof Element ? input : container, options) : options), labels: { ...defaults, ...options.labels } };
-        trigger = input instanceof Element ? input : document.activeElement;
+        selection = input instanceof Element ? input : undefined;
+        trigger = selection || document.activeElement;
         if (isGallery) {
-          items = readItems(input);
-          index = input instanceof Element ? items.findIndex(item => item.element === input) : (input ?? 0);
+          items = readItems(selection);
+          index = selection ? items.findIndex(item => item.element === selection) : (input ?? 0);
           if (!items.length || !Number.isInteger(index) || index < 0 || index >= items.length) { state = 'closed'; return false; }
         }
-        if (!emit('beforeopen', {}, true) || token !== generation) { if (state !== 'destroyed') state = 'closed'; return false; }
-        if (isGallery && galleries.active && galleries.active !== controller && !galleries.active.close('replace')) { state = 'closed'; return false; }
-        if (token !== generation || !container.isConnected) { if (state !== 'destroyed') state = 'closed'; return false; }
+        const allowed = emit('beforeopen', {}, true);
+        if (token !== generation) return false;
+        if (!allowed) { state = 'closed'; return false; }
+        const replaced = !isGallery || !galleries.active || galleries.active === controller || galleries.active.close('replace');
+        if (token !== generation) return false;
+        if (!replaced || !container.isConnected) { state = 'closed'; return false; }
         parent = trigger?.closest('dialog');
         lifecycle = new AbortController();
         if (isGallery) {
@@ -140,30 +145,41 @@ function createController(scope, container, initial, isGallery, unregister, owns
           document.body.append(dialog);
         }
         dialog.setAttribute('closedby', applied.closedby);
-        dialog.addEventListener('cancel', event => { event.preventDefault(); if (applied.closedby !== 'none') controller.close('cancel'); }, { signal: lifecycle.signal });
-        dialog.addEventListener('close', () => { if (!dialog?.open) finish('native'); }, { signal: lifecycle.signal });
+        dialog.addEventListener('cancel', event => {
+          if (event.target !== dialog || event.defaultPrevented) return;
+          if (dialog.getAttribute('closedby')?.toLowerCase() === 'none') { event.preventDefault(); return; }
+          if (!event.isTrusted) {
+            event.preventDefault();
+            controller.close('cancel');
+          } else if (canClose('cancel')) {
+            nativeCancel = event;
+            setTimeout(() => { if (nativeCancel === event && dialog?.open) nativeCancel = null; });
+          } else event.preventDefault();
+        }, { signal: lifecycle.signal });
+        dialog.addEventListener('close', () => { if (!dialog?.open) finish(nativeReason()); }, { signal: lifecycle.signal });
         if (parent && parent !== dialog) parent.addEventListener('close', () => controller.close('parent', true), { signal: lifecycle.signal });
         if (isGallery) view = renderGallery(dialog, items, applied, changed, error => emit('error', { error }), () => controller.close('button'));
-        openDialog(dialog, applied.returnFocus ? trigger : null);
-        if (isGallery) guardGalleryEscape(dialog, trigger);
+        const openingDialog = dialog;
+        openDialog(openingDialog, applied.returnFocus ? trigger : null);
+        if (token !== generation) { release(openingDialog); return false; }
+        dialog.addEventListener('keydown', handleEscape, { signal: lifecycle.signal });
+        if (isGallery) guardNestedEscape(dialog, trigger, handleEscape);
+        else if (parent && parent !== dialog) guardNestedEscape(dialog, trigger, undefined, false);
         state = 'open';
         if (isGallery) galleries.active = controller;
         emit('open');
-        if (state === 'open' && isGallery) view.go(index);
-        return state === 'open';
+        if (token === generation && state === 'open' && isGallery) view.go(index);
+        return token === generation && state === 'open';
       }).catch(error => {
-        if (state !== 'destroyed') { finish('error'); emit('error', { error }); }
+        if (token === generation && state !== 'destroyed') { finish('error'); emit('error', { error }); }
         return false;
-      }).finally(() => { pending = null; });
+      }).finally(() => { if (token === generation) pending = null; });
       return pending;
     },
     close(reason = 'api', force = false) {
       if (state === 'closed' || state === 'destroyed') return true;
-      if (state === 'open' && !dialog.open) { finish('native'); return true; }
-      if (!force && !emit('beforeclose', { reason }, true)) return false;
-      const child = galleries.active;
-      if (!isGallery && child?.parent === dialog && !child.close('parent', force)) return false;
-      ++generation;
+      if (state === 'open' && !dialog.open) { finish(nativeReason()); return true; }
+      if (!canClose(reason, force)) return false;
       finish(reason);
       return true;
     },
@@ -182,20 +198,45 @@ function createController(scope, container, initial, isGallery, unregister, owns
       options = applied = null;
     }
   };
+  function canClose(reason, force) {
+    if (!force && !emit('beforeclose', { reason }, true)) return false;
+    const child = galleries.active;
+    return isGallery || child?.parent !== dialog || child.close('parent', force);
+  }
+  function nativeReason() {
+    return nativeCancel && !nativeCancel.defaultPrevented ? 'cancel' : 'native';
+  }
+  function handleEscape(event) {
+    if (event.key !== 'Escape' || !event.isTrusted || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const top = event.composedPath().find(node => node instanceof Element &&
+      (node.matches('dialog[open]') || (node.popover && node.matches(':popover-open'))));
+    if (top !== dialog) return;
+    if ('popover' in dialog && [...dialog.querySelectorAll(':popover-open')].some(node => node.popover !== 'manual')) return;
+    // Native close watchers can send a non-cancelable Escape after a veto.
+    event.preventDefault();
+    if (event.repeat || dialog.getAttribute('closedby')?.toLowerCase() === 'none') return;
+    if (dialog.requestClose) {
+      const current = dialog;
+      current.requestClose();
+      if (state === 'open' && dialog === current && !current.open) finish(nativeReason());
+    } else dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+  }
   function emit(name, detail = {}, cancelable = false) {
     return target.dispatchEvent(new CustomEvent(name, { cancelable, detail: { controller, scope, dialog, index, item: items[index], element: items[index]?.element, ...detail } }));
   }
   function readItems(input) {
     const settings = state === 'open' ? applied : options;
     if (settings.items) return settings.items.map(item => ({ ...item }));
-    const group = input instanceof Element ? input.dataset.nlGallery : trigger?.dataset.nlGallery;
-    return [...container.querySelectorAll(settings.selector)].filter(link => owns(link, container) && (group ? link.dataset.nlGallery === group : input instanceof Element ? link === input : true)).map(link => ({
-      src: link.href, type: link.dataset.nlType, embed: link.dataset.nlEmbed, caption: link.dataset.nlCaption, alt: link.dataset.nlAlt || link.querySelector('img')?.alt,
-      thumb: link.dataset.nlThumb || link.querySelector('img')?.src, element: link
-    }));
+    const group = input?.dataset.nlGallery;
+    return [...container.querySelectorAll(settings.selector)]
+      .filter(link => owns(link, container) && (!input || (group ? link.dataset.nlGallery === group : link === input)))
+      .map(readGalleryLink);
   }
   function finish(reason) {
     if (state === 'closed' || state === 'destroyed') return;
+    ++generation;
+    pending = null;
     if (!isGallery && galleries.active?.parent === dialog) galleries.active.close('parent', true);
     const closedDialog = dialog;
     lifecycle?.abort();
@@ -217,8 +258,8 @@ function createController(scope, container, initial, isGallery, unregister, owns
       if (reason === 'destroy' || reason === 'error') remove();
       else afterGalleryExit(closedDialog, remove);
     }
+    parent = trigger = selection = nativeCancel = null;
     emit('close', { reason, dialog: closedDialog });
-    parent = trigger = null;
   }
   function select(next) {
     if (state === 'open' && next !== index) view.go(next);
@@ -236,7 +277,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
     refresh() {
       if (state === 'destroyed' || (state === 'open' ? applied.items : options.items)) return;
       const old = items[index]?.element;
-      items = readItems(trigger);
+      items = readItems(state === 'open' ? selection : undefined);
       rebuild(Math.max(0, items.findIndex(item => item.element === old)));
     },
     setItems(next) {

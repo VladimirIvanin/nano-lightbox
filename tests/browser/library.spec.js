@@ -222,6 +222,12 @@ test('backdrop fallback ignores drags and respects closedby', async ({ page }) =
   await expect(dialog).not.toBeVisible();
   await page.getByRole('button', { name: 'Открыть форму' }).click();
   await dialog.evaluate(element => element.setAttribute('closedby', 'none'));
+  expect(await dialog.evaluate(element => {
+    const file = document.createElement('input');
+    file.type = 'file';
+    element.append(file);
+    return file.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
+  })).toBe(true);
   await page.mouse.click(1, 1);
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
