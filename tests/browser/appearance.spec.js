@@ -6,6 +6,8 @@ for (const api of ['auto', 'instances']) {
     await (api === 'auto' ? page.locator('main a').first() : page.getByText('Фото A1', { exact: true })).click();
     const dialog = page.locator('.nl-gallery');
     await expect(dialog.locator('.nl-dismiss svg')).toHaveCount(1);
+    const thumbs = dialog.locator('.nl-thumbs');
+    await expect.poll(() => thumbs.evaluate(strip => strip.scrollWidth - strip.clientWidth)).toBe(0);
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
       await expect.poll(() => dialog.evaluate(d => ({ width: d.clientWidth, height: d.clientHeight }))).toEqual(viewport);
