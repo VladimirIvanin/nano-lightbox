@@ -23,7 +23,7 @@ export async function openGallery(trigger, options = {}) {
     dialog.setAttribute('aria-label', trigger.dataset.nlLabel || 'Media gallery');
     const shell = createGalleryShell(dialog, galleryAppearance(trigger, options), {
       close: 'Close gallery', previous: 'Previous slide', next: 'Next slide'
-    }, { dismiss, previous: () => carousel.go(carousel.index - 1), next: () => carousel.go(carousel.index + 1) }, links.length, lifetime.signal);
+    }, { dismiss, previous: () => carousel.step(-1), next: () => carousel.step(1) }, links.length, lifetime.signal);
     const items = links.map(readGalleryLink);
     let updateThumbs = () => {};
     if (trigger.closest('[data-nl-thumbs]')) {

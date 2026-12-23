@@ -149,4 +149,21 @@ test.describe('native touch', () => {
     await expect(gallery.locator('.nl-count')).toHaveText('2 / 10');
     expect(await page.evaluate(() => changes)).toEqual([1]);
   });
+
+  test('a swipe over the image changes the fade slide without closing the overlay', async ({ browserName, page, context }) => {
+    test.skip(browserName !== 'chromium', 'Touch gesture injection uses the Chromium DevTools Protocol');
+    await page.goto('/examples/gallery.html');
+    await page.getByRole('link', { name: 'Галерея поверх страницы' }).tap();
+    const gallery = page.locator('.overlay-gallery[open]');
+    const image = gallery.locator('.nl-slide:not([inert]) img');
+    const box = await image.boundingBox();
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    const touch = await context.newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 100, y }] });
+    await expect(gallery.locator('.nl-count')).toHaveText('1 / 3');
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(gallery.locator('.nl-count')).toHaveText('2 / 3');
+  });
 });

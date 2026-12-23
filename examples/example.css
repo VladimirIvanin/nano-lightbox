@@ -40,6 +40,47 @@
 }
 
 .appearance-examples { display: flex; flex-wrap: wrap; gap: 12px; }
+dialog.nl-gallery.overlay-gallery {
+  --nl-surface: transparent;
+  --nl-backdrop: rgb(18 21 29 / .68);
+  --nl-media-width: 35rem;
+  --nl-media-height: min(60dvh, 35rem);
+  --nl-media-gutter: min(13vw, 48px);
+  --nl-slide-duration: 300ms;
+}
+.overlay-gallery .nl-stage {
+  width: min(100%, 720px);
+  margin-inline-start: max(0px, calc((100% - 720px) / 4));
+}
+.overlay-gallery .nl-toolbar {
+  position: absolute;
+  z-index: 1;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+}
+.overlay-gallery .nl-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.overlay-gallery .nl-original { display: none; }
+.overlay-gallery :is(.nl-dismiss, .nl-previous, .nl-next) { background: transparent; }
+.overlay-gallery .nl-dismiss svg { width: 40px; height: 40px; }
+.overlay-gallery :is(.nl-previous, .nl-next) { color: #23232a; }
+.overlay-gallery :is(.nl-previous, .nl-next)::before {
+  content: "";
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f5f4f1;
+}
+.overlay-gallery :is(.nl-previous, .nl-next):hover::before { background: #dddff5; }
+.overlay-gallery :is(.nl-previous, .nl-next) svg { position: relative; }
+.overlay-gallery :is(.nl-previous, .nl-next):focus-visible { outline-color: white; }
 dialog.nl-gallery.editorial-gallery[open] { display: grid; grid-template-columns: minmax(0, 1fr) 256px; grid-template-rows: 44px minmax(0, 1fr); gap: 24px; --nl-gallery-padding: 24px; }
 .editorial-gallery .nl-toolbar { grid-column: 1 / -1; }
 .editorial-gallery .editorial-info { display: flex; flex-direction: column; justify-content: center; gap: 32px; min-height: 0; overflow: auto; }

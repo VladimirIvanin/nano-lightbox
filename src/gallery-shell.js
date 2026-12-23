@@ -71,25 +71,36 @@ export function createGalleryShell(dialog, options, labels, actions, length, sig
   parts.previous.hidden = parts.next.hidden = length === 1;
   parts.count.setAttribute('aria-live', 'polite');
   parts.count.setAttribute('aria-atomic', 'true');
-  // Fullscreen dialogs have no outside area. Treat the empty stage as backdrop,
-  // but never close after a swipe or a drag starting on media.
+  const fade = options.transition === 'fade';
+  const loop = options.loop && length > 1;
+  // The dialog fills the viewport, including the area outside a narrow stage.
   let pressed;
-  const empty = event => event.target === parts.track || event.target.classList.contains('nl-slide');
-  parts.track.addEventListener('pointerdown', event => { pressed = event.button === 0 && empty(event) ? event : null; }, { signal });
-  parts.track.addEventListener('pointercancel', () => { pressed = null; }, { signal });
-  parts.track.addEventListener('pointerup', event => {
+  const empty = target => target === dialog || target === parts.track || target.matches('.nl-stage, .nl-slide');
+  dialog.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || event.isPrimary) pressed = event.button === 0 ? event : null;
+  }, { signal });
+  dialog.addEventListener('pointercancel', () => { pressed = null; }, { signal });
+  dialog.addEventListener('pointerup', event => {
     const start = pressed;
+    if (start?.pointerId !== event.pointerId) return;
     pressed = null;
-    if (start?.pointerId === event.pointerId && empty(event) && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 8 && dialog.getAttribute('closedby')?.toLowerCase() === 'any' && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) actions.dismiss();
+    const x = event.clientX - start.clientX;
+    const y = event.clientY - start.clientY;
+    if (fade && start.pointerType === 'touch' && parts.track.contains(start.target) &&
+      !start.target.closest('video, iframe') && Math.abs(x) >= 40 && Math.abs(x) > Math.abs(y)) {
+      (x < 0 ? actions.next : actions.previous)();
+    } else if (empty(start.target) && empty(event.target) && Math.hypot(x, y) < 8 &&
+      dialog.getAttribute('closedby')?.toLowerCase() === 'any' && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) actions.dismiss();
   }, { signal });
   if (options.className) dialog.classList.add(...options.className.trim().split(/\s+/).filter(Boolean));
   dialog.dataset.nlTheme = options.theme || 'dark';
   if (options.motion) dialog.dataset.nlMotion = options.motion;
-  return { ...parts, updateControls(index) {
+  if (fade) dialog.dataset.nlTransition = 'fade';
+  return { ...parts, fade, loop, updateControls(index) {
     const focused = document.activeElement;
     parts.count.textContent = `${index + 1} / ${length}`;
-    parts.previous.disabled = index === 0;
-    parts.next.disabled = index === length - 1;
+    parts.previous.disabled = !loop && index === 0;
+    parts.next.disabled = !loop && index === length - 1;
     // Disabling the focused edge button otherwise drops keyboard navigation
     // outside the dialog in Chromium and Firefox.
     if (focused === parts.previous && focused.disabled) (parts.next.disabled ? parts.dismiss : parts.next).focus({ preventScroll: true });
@@ -99,8 +110,10 @@ export function createGalleryShell(dialog, options, labels, actions, length, sig
 
 export function galleryAppearance(trigger, options = {}) {
   const inherited = {};
-  for (const name of ['theme', 'template', 'class', 'motion']) {
+  for (const name of ['theme', 'template', 'class', 'motion', 'transition']) {
     inherited[name === 'class' ? 'className' : name] = trigger.closest(`[data-nl-${name}]`)?.getAttribute(`data-nl-${name}`);
   }
+  const loop = trigger.closest('[data-nl-loop]');
+  inherited.loop = !!loop && loop.dataset.nlLoop !== 'false';
   return { ...inherited, ...options };
 }

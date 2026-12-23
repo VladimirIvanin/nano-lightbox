@@ -1,11 +1,11 @@
 import { resolveMedia } from './providers.js';
 
 export function createGalleryCarousel(dialog, shell, items, { updateThumbs, change, error, labels = {} }) {
-  const { track, caption, dismiss, updateControls } = shell;
+  const { track, caption, dismiss, fade, loop, updateControls } = shell;
   const slides = items.map(() => {
     const slide = document.createElement('div');
     slide.className = 'nl-slide';
-    slide.inert = true;
+    slide.setAttribute('inert', '');
     track.append(slide);
     return slide;
   });
@@ -80,11 +80,11 @@ export function createGalleryCarousel(dialog, shell, items, { updateThumbs, chan
     record.node = null;
   }
 
-  function trim(keep) {
+  function trim(keep, outgoing) {
     for (const [index, record] of mounted) {
       if (index === keep) continue;
       removePlayer(record);
-      if (Math.abs(index - keep) > 1) {
+      if (index !== outgoing && Math.abs(index - keep) > 1) {
         slides[index].replaceChildren();
         mounted.delete(index);
       }
@@ -95,20 +95,20 @@ export function createGalleryCarousel(dialog, shell, items, { updateThumbs, chan
     if (current >= 0) {
       const outgoing = slides[current];
       if (outgoing.contains(document.activeElement)) dismiss.focus({ preventScroll: true });
-      outgoing.inert = true;
+      outgoing.setAttribute('inert', '');
       const record = mounted.get(current);
       if (record.node?.tagName === 'IFRAME') removePlayer(record);
       else if (record.node?.tagName === 'VIDEO') record.node.pause();
     }
     current = index;
-    slides[index].inert = false;
+    slides[index].removeAttribute('inert');
     caption.textContent = items[index].caption || '';
     updateControls(index);
     updateThumbs(index);
   }
 
-  function finish() {
-    trim(current);
+  function finish(outgoing) {
+    trim(current, outgoing);
     prepare(current, true);
   }
 
@@ -144,50 +144,59 @@ export function createGalleryCarousel(dialog, shell, items, { updateThumbs, chan
 
   function go(index, announce = true) {
     if (abort.signal.aborted || !dialog.open || !Number.isInteger(index) || !slides[index] || index === current) return;
-    const initial = current < 0;
+    const previous = current;
     activate(index);
     warm(index);
-    scroll(initial);
+    // Keep the outgoing image mounted during the fade, even on a thumbnail jump.
+    if (fade) finish(previous);
+    else scroll(previous < 0);
     notify(index, announce);
   }
 
-  const events = { signal: abort.signal };
-  track.addEventListener('scroll', () => {
-    if (!width || !dialog.open) return;
-    const index = nearest();
-    warm(index);
-    const player = mounted.get(current).node;
-    if (index !== current && player?.tagName === 'VIDEO') player.pause();
-    waitForSnap();
-  }, events);
-  // Pointer events are canceled as soon as the browser takes over a touch scroll.
-  track.addEventListener('touchstart', () => { touching = true; }, { ...events, passive: true });
-  function endTouch(event) {
-    if (!touching || event.touches.length) return;
-    touching = false;
-    waitForSnap();
+  function step(offset, from = current) {
+    const index = from + offset;
+    go(loop ? (index + items.length) % items.length : index);
   }
-  for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, endTouch, events);
+
+  const events = { signal: abort.signal };
+  let observer;
+  if (!fade) {
+    track.addEventListener('scroll', () => {
+      if (!width || !dialog.open) return;
+      const index = nearest();
+      warm(index);
+      const player = mounted.get(current).node;
+      if (index !== current && player?.tagName === 'VIDEO') player.pause();
+      waitForSnap();
+    }, events);
+    // Pointer events are canceled as soon as the browser takes over a touch scroll.
+    track.addEventListener('touchstart', () => { touching = true; }, { ...events, passive: true });
+    const endTouch = event => {
+      if (!touching || event.touches.length) return;
+      touching = false;
+      waitForSnap();
+    };
+    for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, endTouch, events);
+    observer = new ResizeObserver(() => {
+      if (current >= 0 && dialog.open && track.clientWidth !== width) scroll(true);
+    });
+    observer.observe(track);
+  }
   dialog.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, video, iframe, [contenteditable]')) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      go(current + (event.key === 'ArrowRight' ? 1 : -1));
+      step(event.key === 'ArrowRight' ? 1 : -1);
     }
   }, events);
-  // Caption and toolbar changes can resize the track vertically during navigation.
-  const observer = new ResizeObserver(() => {
-    if (current >= 0 && dialog.open && track.clientWidth !== width) scroll(true);
-  });
-  observer.observe(track);
   function stop() {
     abort.abort();
-    observer.disconnect();
+    observer?.disconnect();
     clearTimeout(timer);
   }
   return {
     get index() { return current; },
-    go,
+    go, step,
     stop,
     destroy() {
       stop();

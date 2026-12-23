@@ -278,7 +278,9 @@ function createController(scope, container, initial, isGallery, unregister, owns
     if (announce && state === 'open' && view === selectedView && index === next) emit('change');
   }
   if (isGallery) Object.assign(controller, {
-    goTo: select, next: () => select(index + 1), prev: () => select(index - 1),
+    goTo: select,
+    next: () => { if (state === 'open') view.step(1, index); },
+    prev: () => { if (state === 'open') view.step(-1, index); },
     refresh() {
       if (state === 'destroyed' || (state === 'open' ? applied.items : options.items)) return;
       const old = items[index]?.element;
@@ -317,7 +319,7 @@ function renderGallery(dialog, items, options, change, error, close) {
     node.addEventListener('click', action, { signal: abort.signal }); return node;
   };
   const shell = createGalleryShell(dialog, options, labels, {
-    dismiss: close, previous: () => carousel.go(carousel.index - 1), next: () => carousel.go(carousel.index + 1)
+    dismiss: close, previous: () => carousel.step(-1), next: () => carousel.step(1)
   }, items.length, abort.signal);
   const { dismiss, previous, next } = shell;
   const thumbs = [];
@@ -344,6 +346,7 @@ function renderGallery(dialog, items, options, change, error, close) {
   }
   return {
     go: carousel.go,
+    step: carousel.step,
     stop,
     focusRole(element) {
       if (element === previous) return 'previous';

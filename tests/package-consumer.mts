@@ -17,7 +17,7 @@ const root = document.createElement('section');
 open(dialog, link);
 close(dialog, 'done');
 release(dialog);
-const compact = await openGallery(link, { motion: 'slide-down' });
+const compact = await openGallery(link, { motion: 'slide-down', transition: 'fade', loop: true });
 compact?.addEventListener('nl:change', event => event.detail.index.toFixed());
 compact?.addEventListener('close', event => event.preventDefault());
 const media: ResolvedMedia = resolveMedia(link.href);

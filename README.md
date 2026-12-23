@@ -170,7 +170,7 @@ dialog?.addEventListener('nl:change', event => console.log(event.detail.index));
 | --- | --- | --- |
 | Модалка | `data-nl-modal`, `data-nl-motion` и `closedby` на `<dialog>`. `data-nl-open="id"` на кнопке открытия и `data-nl-close` внутри окна. | `open(dialog, opener?)` открывает готовое окно. `scope.modal(dialog, { closedby, returnFocus })` настраивает контроллер. |
 | Выдвижная панель | `data-nl-drawer="start"` или `"end"` и `closedby` на `<dialog>`. `--nl-drawer-width` задаёт ширину, по умолчанию `22rem`. | Тот же API, что у модалки. |
-| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
+| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion`, `data-nl-transition` и `data-nl-loop` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion, transition, loop })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
 
 `closedby` принимает `any` (по умолчанию, фон и Esc), `closerequest` (Esc) или `none` (кнопка и программное закрытие). Контроллер выставляет свой `closedby` при открытии. `returnFocus` по умолчанию включён. Для галереи тема по умолчанию `dark`, альтернатива `light`. `template` принимает селектор или элемент `<template>`. `motion` принимает `scale`, `slide-up` и `slide-down`. Явные JS-настройки оформления галереи имеют приоритет над соответствующими HTML-атрибутами.
 
@@ -263,7 +263,7 @@ const gallery = scope.gallery(photos, {
 
 `modal.open(opener?)` принимает открывающий элемент. `gallery.open(indexOrLink?)` принимает индекс с нуля либо DOM-ссылку. В DOM-режиме имя `data-nl-gallery` объединяет ссылки только внутри контейнера контроллера; пустое имя при клике открывает одну ссылку. Программное `open(0)` без ссылки собирает все подходящие ссылки контейнера. Вложенные зарегистрированные контейнеры и области исключаются из родительской выборки. Локальная делегация поддерживает добавленные после регистрации ссылки, `data-nl-open="dialog-id"` и `data-nl-close`. Идентификаторы в HTML должны оставаться уникальными. `auto.js` пропускает зарегистрированные области.
 
-Настройки: `closedby: 'any' | 'closerequest' | 'none'` (по умолчанию `any`), `returnFocus: boolean` (по умолчанию `true`, управляет явным возвратом фокуса библиотекой; браузер также имеет собственное поведение), `labels`. Для галереи также `thumbs: boolean`, `selector` (по умолчанию `a[data-nl-gallery]`) и `items`, а также оформление `theme`, `className`, `template`, `motion`. `setOptions` объединяет настройки и подписи; новые настройки применяются при следующем открытии. Кнопка закрытия работает при любом `closedby`.
+Настройки: `closedby: 'any' | 'closerequest' | 'none'` (по умолчанию `any`), `returnFocus: boolean` (по умолчанию `true`, управляет явным возвратом фокуса библиотекой; браузер также имеет собственное поведение), `labels`. Для галереи также `thumbs: boolean`, `selector` (по умолчанию `a[data-nl-gallery]`) и `items`, а также `theme`, `className`, `template`, `motion`, `transition` и `loop`. `setOptions` объединяет настройки и подписи; новые настройки применяются при следующем открытии. Кнопка закрытия работает при любом `closedby`.
 
 Ключи `labels`: `close`, `previous`, `next`, `original`, `gallery`, `unavailable`, `slide`. Подписи по умолчанию английские. Контент, настройки и подписки независимы. Открытие следующей галереи закрывает предыдущую; отмена `beforeclose` отменяет переключение. Галерея допускается поверх модалки; закрытие или уничтожение родителя освобождает и её.
 
@@ -345,6 +345,37 @@ gallery.setOptions({ theme: 'dark', template: null }); // со следующе�
 
 JS-настройки имеют приоритет над HTML-атрибутами. `template: null` возвращает базовую разметку, `className: ''` убирает пользовательские классы при следующем открытии.
 
+### Галерея поверх страницы
+
+Сделайте видимый блок ссылкой на первый кадр. Остальные кадры можно добавить скрытыми ссылками той же группы.
+
+```html
+<div data-nl-class="overlay-gallery" data-nl-transition="fade" data-nl-loop>
+  <a href="/images/first.jpg" data-nl-gallery="lookbook">Открыть галерею</a>
+  <a hidden href="/images/second.jpg" data-nl-gallery="lookbook" data-nl-alt="Второй кадр">Второй кадр</a>
+</div>
+```
+
+```css
+dialog.nl-gallery.overlay-gallery {
+  --nl-surface: transparent;
+  --nl-backdrop: rgb(18 21 29 / .68);
+  --nl-media-width: 35rem;
+  --nl-media-height: min(60dvh, 35rem);
+  --nl-slide-duration: 300ms;
+}
+.overlay-gallery .nl-stage {
+  width: min(100%, 720px);
+  margin-inline-start: max(0px, calc((100% - 720px) / 4));
+}
+```
+
+`--nl-media-width` и `--nl-media-height` ограничивают размеры изображений и видео внутри кадра. Медиа сохраняет пропорции. Оформление стрелок `.nl-previous`, `.nl-next` и крестика `.nl-dismiss` задаётся CSS. Собственные иконки можно передать в шаблоне. [Живой пример](examples/gallery.html#overlay-example) · [Стили примера](examples/example.css)
+
+`data-nl-transition="fade"` или `transition: 'fade'` включает смену кадров через прозрачность. По умолчанию используется `slide` со Scroll Snap. В режиме `fade` работают стрелки, клавиатура, миниатюры и горизонтальный свайп. `--nl-slide-duration` задаёт длительность смены кадров, `--nl-duration` управляет открытием и закрытием окна. При включённом в системе уменьшении движения кадры меняются сразу.
+
+`data-nl-loop` или `loop: true` включает переход с последнего кадра на первый и обратно для стрелок и клавиатуры, а в режиме `fade` также для свайпа. Значения `data-nl-loop="false"` и `loop: false` отключают циклическую навигацию.
+
 ### Собственная разметка
 
 Передайте селектор `<template>` или сам `HTMLTemplateElement`. Для HTML-подключения достаточно `data-nl-template="#product-template"`. Шаблон клонируется при каждом открытии и перестроении галереи; исходный шаблон не изменяется.
@@ -381,6 +412,6 @@ npx playwright install chromium firefox webkit
 npm run check
 ```
 
-Сборка завершается ошибкой при превышении 1792 байт для ядра, 7424 байт для компактной полной JS-поставки с темами и шаблонами или 2304 байт для суммы CSS-файлов ESM-поставки. Расширенный ESM-граф `instances` и самостоятельный script имеют отдельные лимиты по 10240 байт gzip. Размеры отражаются в `dist/sizes.json`. CI устанавливает три браузера и выполняет те же проверки.
+Сборка завершается ошибкой при превышении 1792 байт для ядра, 7680 байт для компактной полной JS-поставки или 2432 байт для суммы CSS-файлов ESM-поставки. Расширенный ESM-граф `instances` и самостоятельный script имеют отдельные лимиты по 10240 байт gzip. Размеры отражаются в `dist/sizes.json`. CI устанавливает три браузера и выполняет те же проверки.
 
 Автотесты покрывают преобразование URL всех пяти сервисов и сохранение ключей, жизненный цикл медиа, фокус, прокрутку, закрытие диалога разными способами, переключение меню на desktop, синхронизацию слайдов и миниатюр. Сторонние плееры в браузерных тестах подменяются ответами, чтобы проверки не зависели от сети. Воспроизведение реальных роликов всех сервисов и прогоны на физических iPhone/Android остаются обязательной ручной проверкой перед выпуском.

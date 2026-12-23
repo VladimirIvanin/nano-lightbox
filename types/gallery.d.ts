@@ -3,6 +3,8 @@ export interface GalleryAppearance {
   className?: string;
   template?: string | HTMLTemplateElement;
   motion?: 'scale' | 'slide-up' | 'slide-down';
+  transition?: 'slide' | 'fade';
+  loop?: boolean;
 }
 
 export interface GalleryDialog extends HTMLDialogElement {

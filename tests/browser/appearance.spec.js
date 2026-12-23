@@ -85,6 +85,83 @@ test('HTML appearance inherits independently and templates retain their markup',
   await expect(dialog.locator('.nl-count')).toHaveText('1 / 2');
 });
 
+test('overlay fades both images in place and keeps media and controls within the viewport', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/examples/gallery.html');
+  await page.addStyleTag({ content: 'dialog.nl-gallery.overlay-gallery { --nl-duration: 0ms; --nl-slide-duration: 2s; }' });
+  const trigger = page.getByRole('link', { name: 'Галерея поверх страницы' });
+  await trigger.click();
+  const dialog = page.locator('.overlay-gallery[open]');
+  const track = dialog.locator('.nl-track');
+  const [first, second] = [dialog.locator('.nl-slide').nth(0), dialog.locator('.nl-slide').nth(1)];
+  await expect(first).toHaveCSS('opacity', '1');
+  await expect(dialog).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor)).toBe('rgba(18, 21, 29, 0.68)');
+  const box = await track.boundingBox();
+  expect(box.x + box.width / 2).toBeLessThan(720);
+  const next = dialog.getByRole('button', { name: 'Next slide' });
+  await next.click();
+  await expect(dialog.locator('.nl-count')).toHaveText('2 / 3');
+  for (const slide of [first, second]) {
+    const opacity = await slide.evaluate(node => {
+      const animation = node.getAnimations().find(animation => animation.transitionProperty === 'opacity');
+      animation.pause();
+      animation.currentTime = 1000;
+      return Number(getComputedStyle(node).opacity);
+    });
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+    expect((await slide.boundingBox()).x).toBe(box.x);
+  }
+  expect(await track.evaluate(node => node.scrollLeft)).toBe(0);
+  await page.mouse.click(1350, 450);
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await trigger.click();
+  const media = await dialog.locator('.nl-slide:not([inert]) img').boundingBox();
+  const close = await dialog.getByRole('button', { name: 'Close gallery' }).boundingBox();
+  expect(media.height).toBeLessThanOrEqual(420);
+  expect(media.x).toBeGreaterThanOrEqual(0);
+  expect(media.x + media.width).toBeLessThanOrEqual(390);
+  expect(close.x + close.width).toBeLessThanOrEqual(390);
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialog.locator('.nl-count')).toHaveText('3 / 3');
+  await next.click();
+  await expect(dialog.locator('.nl-count')).toHaveText('1 / 3');
+  await dialog.getByRole('button', { name: 'Close gallery' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('scoped fade supports jumps, reduced motion and rebuilding with inherited options', async ({ page }) => {
+  await page.goto('/examples/gallery.html');
+  await page.evaluate(async () => {
+    const { createScope } = await import('/dist/instances.js');
+    const root = document.querySelector('[data-nl-class="overlay-gallery"]');
+    window.overlay = createScope(root).gallery(root, { thumbs: true });
+    await overlay.open(0);
+  });
+  const dialog = page.locator('.overlay-gallery[open]');
+  await dialog.getByRole('button', { name: 'Slide 3' }).click();
+  await expect(dialog.locator('.nl-slide:not([inert])')).toHaveCSS('opacity', '1');
+  await expect(dialog.locator('.nl-slide:not([inert])')).toHaveCSS('transition-duration', '0s');
+  await page.evaluate(() => overlay.next());
+  await expect(dialog.locator('.nl-count')).toHaveText('1 / 3');
+  await page.evaluate(() => {
+    overlay.setOptions({ transition: 'slide', loop: false });
+    overlay.setItems([
+      { src: 'assets/one.svg' },
+      { src: 'assets/two.svg' }
+    ]);
+  });
+  await expect(dialog).toHaveAttribute('data-nl-transition', 'fade');
+  await page.evaluate(async () => { overlay.close(); await overlay.open(0); });
+  await expect(dialog).not.toHaveAttribute('data-nl-transition', 'fade');
+  await expect(dialog.getByRole('button', { name: 'Previous slide' })).toBeDisabled();
+});
+
 test('instance template supports rebuild, safe captions, deferred options and isolation', async ({ page }) => {
   await page.goto('/examples/instances.html');
   await page.evaluate(async () => {
