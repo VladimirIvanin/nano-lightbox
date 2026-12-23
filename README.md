@@ -21,8 +21,8 @@ npm run dev
 Для подключения обычным скриптом используйте `nano-lightbox.min.js` и единый `nano-lightbox.css` из `browser-build`. Сборка также содержит gzip-копию JS. Файлы входят в npm-пакет, прикрепляются к GitHub Release и после публикации доступны через jsDelivr.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/nano-lightbox@0.4.0/browser-build/nano-lightbox.css">
-<script defer src="https://cdn.jsdelivr.net/npm/nano-lightbox@0.4.0/browser-build/nano-lightbox.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/nano-lightbox@0.4.1/browser-build/nano-lightbox.css">
+<script defer src="https://cdn.jsdelivr.net/npm/nano-lightbox@0.4.1/browser-build/nano-lightbox.min.js"></script>
 ```
 
 Используйте API `window.NanoLightbox` после загрузки script. При `defer` запускайте initializer в `DOMContentLoaded`; JS и CSS должны иметь одну версию. ESM устанавливается через `npm install nano-lightbox`. [Порядок выпуска версии и однократная настройка npm/GitHub Pages](docs/releasing.md).
