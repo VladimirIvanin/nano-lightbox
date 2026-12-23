@@ -83,3 +83,26 @@ test('mobile docs show the package version and restore the canvas after overlays
     await expect(root).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   } finally { await page.close(); }
 });
+
+test('iOS backdrop comparator switches the same dialog between distinct rendering paths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto('/site-dist/examples/ios-backdrop.html');
+  await page.evaluate(() => scrollTo(0, 250));
+  const dialog = page.locator('#check');
+  for (const [mode, lock, shade] of [['native', '', 'none'], ['nano', 'fixed', 'none'], ['absolute', '', 'block']]) {
+    const y = await page.evaluate(() => scrollY);
+    await page.locator('nav button[data-mode="' + mode + '"]').click();
+    await expect(dialog).toHaveAttribute('open', '');
+    await expect(dialog).toHaveAttribute('data-mode', mode);
+    await expect(page.locator('#page-shade')).toHaveCSS('display', shade);
+    expect(await page.evaluate(() => document.body.style.position)).toBe(lock);
+    if (mode === 'absolute') {
+      expect((await page.locator('#page-shade').boundingBox()).height).toBeGreaterThan(740);
+      expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    }
+    await dialog.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(dialog).not.toHaveAttribute('open', '');
+    await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  }
+});

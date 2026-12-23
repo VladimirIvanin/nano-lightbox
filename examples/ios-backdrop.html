@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>iOS: проверка фона диалога · Nano Lightbox</title>
+<link rel="stylesheet" href="../dist/core.css">
+<style>
+  :root { background: white; color: #20242c; font: 16px/1.5 system-ui, sans-serif; }
+  body { margin: 0; min-height: 200vh; position: relative; }
+  main { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  h1 { font-size: 1.4rem; margin-block: 0 .4rem; }
+  nav { position: sticky; top: max(6px, env(safe-area-inset-top)); padding: 8px; background: #fff; display: flex; flex-wrap: wrap; gap: 8px; border: 1px solid #ddd; }
+  button { font: inherit; min-height: 44px; }
+  .sample { padding: 10px; margin-block: 8px; border-bottom: 1px solid #ddd; }
+  #check { width: min(25rem, calc(100% - 2rem)); --nl-duration: 0ms; --nl-backdrop: rgba(16, 24, 40, .5); }
+  #check h2 { margin: 0; }
+  #check[data-mode="absolute"]::backdrop { background: transparent; }
+  #page-shade { display: none; position: absolute; inset: 0; z-index: 1; background: rgba(16, 24, 40, .5); pointer-events: none; }
+  body:has(#check[data-mode="absolute"][open]) #page-shade { display: block; }
+</style>
+<main>
+  <h1>Проверка фона у панели iOS</h1>
+  <p>Прокрутите страницу немного вниз. Сравните кнопки при одинаковом положении адресной панели. Диалог везде один и тот же.</p>
+  <nav aria-label="Режим фона">
+    <button type="button" data-mode="native">A · Нативный</button>
+    <button type="button" data-mode="nano">B · Nano Lightbox</button>
+    <button type="button" data-mode="absolute">C · Фон по высоте страницы</button>
+  </nav>
+  <div id="samples" aria-hidden="true"></div>
+</main>
+<div id="page-shade" aria-hidden="true"></div>
+<dialog id="check" data-nl-modal data-nl-mobile-position="top" aria-labelledby="check-title">
+  <h2 id="check-title" autofocus tabindex="-1">Фон диалога</h2>
+  <p id="mode-label"></p>
+  <output id="viewport"></output>
+  <form method="dialog"><button type="submit">Закрыть</button></form>
+</dialog>
+<script type="module">
+  import { open } from '../dist/core.js';
+  const dialog = document.querySelector('#check');
+  const label = document.querySelector('#mode-label');
+  const output = document.querySelector('#viewport');
+  const samples = document.querySelector('#samples');
+  for (let i = 1; i <= 28; i++) {
+    const row = document.createElement('p');
+    row.className = 'sample';
+    row.textContent = 'Контрольная строка ' + i;
+    samples.append(row);
+  }
+  function measure() {
+    if (!dialog.open) return;
+    const viewport = window.visualViewport;
+    output.textContent = 'Окно: ' + innerHeight + ' px; видимая область: ' +
+      (viewport ? Math.round(viewport.height) + ' px' : 'н/д') +
+      '; экранная прокрутка: ' + Math.round(scrollY) + ' px.';
+  }
+  document.querySelector('nav').addEventListener('click', event => {
+    const button = event.target.closest('button[data-mode]');
+    if (!button || dialog.open) return;
+    dialog.dataset.mode = button.dataset.mode;
+    label.textContent = button.textContent;
+    if (button.dataset.mode === 'nano') open(dialog, button);
+    else dialog.showModal();
+    measure();
+  });
+  window.visualViewport?.addEventListener('resize', measure);
+</script>
+</html>
