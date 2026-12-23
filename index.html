@@ -84,9 +84,9 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
         <div class="demo-stage"><div><span class="stage-label">Попробуйте в действии</span><h3>Окно обратной связи</h3><p>Откройте окно и попробуйте <kbd>Tab</kbd> и <kbd>Esc</kbd>.</p></div><button class="button primary" data-nl-open="demo-modal">Открыть окно ↗</button></div>
         <div class="code-block"><div class="code-title">HTML <button data-copy>Копировать</button></div><pre><code>&lt;button data-nl-open="contact"&gt;Открыть окно&lt;/button&gt;
 
-&lt;dialog id="contact" data-nl-modal data-nl-motion="slide-up" aria-labelledby="title"&gt;
+&lt;dialog id="contact" data-nl-modal data-nl-mobile-position="top" data-nl-motion="slide-up" aria-labelledby="title"&gt;
   &lt;h2 id="title"&gt;Обратная связь&lt;/h2&gt;
-  &lt;label&gt;Имя &lt;input autofocus&gt;&lt;/label&gt;
+  &lt;label&gt;Имя &lt;input&gt;&lt;/label&gt;
   &lt;button data-nl-close&gt;Закрыть&lt;/button&gt;
 &lt;/dialog&gt;</code></pre></div>
         <p>Для закрытия с результатом используйте <code>&lt;form method="dialog"&gt;</code>. Значение нажатой кнопки попадёт в <code>dialog.returnValue</code>. <a href="examples/modal.html">Полный пример с формой ↗</a></p>
@@ -97,7 +97,7 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
         <div class="demo-stage"><div><span class="stage-label">Выезжающая панель</span><h3>Навигация у края экрана</h3><p>Высота следует за мобильной адресной строкой.</p></div><button class="button secondary" data-nl-open="demo-menu">Открыть меню →</button></div>
         <div class="code-block"><div class="code-title">HTML <button data-copy>Копировать</button></div><pre><code>&lt;button data-nl-open="menu"&gt;Меню&lt;/button&gt;
 &lt;dialog id="menu" data-nl-drawer="end" aria-label="Навигация"&gt;
-  &lt;button data-nl-close autofocus&gt;Закрыть&lt;/button&gt;
+  &lt;button data-nl-close&gt;Закрыть&lt;/button&gt;
   &lt;nav&gt;&lt;a href="/catalog"&gt;Каталог&lt;/a&gt;&lt;/nav&gt;
 &lt;/dialog&gt;</code></pre></div>
         <p>Используйте <code>start</code> или <code>end</code>. Переходы по якорям и переключение на десктопную навигацию настраиваются в коде сайта. <a href="examples/menu.html">Пример с адаптивной навигацией ↗</a></p>
@@ -143,6 +143,7 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
         </tbody></table></div>
         <p>При открытии через библиотеку <code>closedby</code> по умолчанию равен <code>any</code> (фон и Esc). <code>closerequest</code> оставляет Esc, <code>none</code> оставляет кнопку и программное закрытие. Для зарегистрированной модалки или панели передайте <code>closedby</code> и <code>returnFocus</code> (по умолчанию <code>true</code>) в <code>scope.modal(dialog, options)</code>. Контроллер выставляет свой <code>closedby</code> при открытии.</p>
         <p><code>openGallery(link, options)</code> и <code>scope.gallery(container, options)</code> принимают <code>theme</code> (<code>dark</code> по умолчанию или <code>light</code>), <code>className</code>, <code>template</code> (селектор или <code>&lt;template&gt;</code>) и <code>motion</code> (<code>scale</code>, <code>slide-up</code>, <code>slide-down</code>). Переданные значения имеют приоритет над соответствующими HTML-атрибутами. <a href="examples/gallery.html">Пример с шаблоном ↗</a></p>
+        <p>По умолчанию модалка открывается по центру. <code>data-nl-mobile-position="top"</code> на диалоге прижимает её к верхнему отступу на экранах до 720 CSS-пикселей и на устройствах с основным сенсорным вводом. При появлении экранной клавиатуры модалка и боковая панель подстраивают высоту под видимую область, а длинное содержимое прокручивается внутри окна. Для полей ввода на iOS задавайте размер шрифта от 16 CSS-пикселей, чтобы Safari не увеличивал страницу при фокусе.</p>
         <p>Контроллер галереи также принимает <code>closedby</code>, <code>returnFocus</code>, <code>labels</code>, <code>thumbs</code> (включается явно), <code>selector</code> (по умолчанию <code>a[data-nl-gallery]</code>) и <code>items</code> (массив вместо ссылок). Контроллер читает настройки при открытии. <code>setOptions()</code> применяется при следующем открытии, <code>refresh()</code> перечитывает ссылки, а <code>setItems()</code> сразу обновляет открытый список.</p>
         <h3>Модалка, панель и галерея поверх окна</h3>
         <p>Скопируйте пример в HTML-файл рядом с каталогами <code>dist</code> и <code>examples</code> или замените путь к изображению на свой. CSS для сгенерированной галереи обращается к классу на самом диалоге.</p>
@@ -159,7 +160,7 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
 &lt;section id="preview-widget"&gt;
   &lt;button data-nl-open="details"&gt;Открыть подробности&lt;/button&gt;
   &lt;dialog id="details" data-nl-modal data-nl-motion="scale" aria-label="Подробности"&gt;
-    &lt;button data-nl-close autofocus&gt;Закрыть окно&lt;/button&gt;
+    &lt;button data-nl-close&gt;Закрыть окно&lt;/button&gt;
     &lt;div id="details-photos" data-nl-theme="light"&gt;
       &lt;a href="./examples/assets/lake.jpg" data-nl-gallery="details"&gt;Открыть фото&lt;/a&gt;
     &lt;/div&gt;
@@ -168,7 +169,7 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
 
 &lt;button data-nl-open="navigation"&gt;Открыть навигацию&lt;/button&gt;
 &lt;dialog id="navigation" data-nl-drawer="end" closedby="none" aria-label="Навигация"&gt;
-  &lt;button data-nl-close autofocus&gt;Закрыть панель&lt;/button&gt;
+  &lt;button data-nl-close&gt;Закрыть панель&lt;/button&gt;
 &lt;/dialog&gt;
 
 &lt;script type="module"&gt;
@@ -232,7 +233,7 @@ gallery?.addEventListener('nl:change', event =&gt; {
         <div class="note"><strong>Прокрутка и overscroll-behavior</strong><p>Модалки, меню и лента слайдов используют <code>overscroll-behavior: contain</code>, чтобы ограничить передачу прокрутки при достижении края. Внутри слайда ограничена только вертикальная ось, у миниатюр — горизонтальная. Значение contain допускает упругий отскок.</p><p>Это дополнительное улучшение. Поддержка значения contain начинается с Chrome 63, Firefox 59 и Safari / iOS 16. В Safari есть ограничения для контейнеров без прокручиваемого переполнения. В Safari 15.5 свойство игнорируется, а фон блокирует ядро через фиксацию body и восстановление позиции при закрытии. CSS внешней страницы не управляет прокруткой внутри стороннего iframe.</p><p><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overscroll-behavior">Описание на MDN ↗</a> · <a href="https://github.com/mdn/browser-compat-data/blob/main/css/properties/overscroll-behavior.json">Ограничения поддержки ↗</a></p></div>
         <div class="note"><strong>У closedby есть fallback</strong><p>Поддержка проверяется отдельно через <code>'closedBy' in dialog</code>. Если свойства нет, библиотека сама обрабатывает нажатие на фон и событие cancel. Перетаскивание из содержимого на фон не закрывает окно.</p></div>
         <div class="table-wrap"><table><thead><tr><th>closedby</th><th>Фон</th><th>Esc</th><th>Кнопка закрытия</th></tr></thead><tbody><tr><td><code>any</code> · по умолчанию</td><td>Да</td><td>Да</td><td>Да</td></tr><tr><td><code>closerequest</code></td><td>—</td><td>Да</td><td>Да</td></tr><tr><td><code>none</code></td><td>—</td><td>—</td><td>Да</td></tr></tbody></table></div>
-        <p>Задавайте доступное имя через <code>aria-labelledby</code> или <code>aria-label</code>, начальный фокус через <code>autofocus</code> на внутреннем элементе. Фокус остаётся в модальном окне и возвращается к открывающему элементу. Где новые CSS-переходы недоступны, окно закрывается сразу.</p>
+        <p>Задавайте доступное имя через <code>aria-labelledby</code> или <code>aria-label</code>. При открытии модалки или панели фокус получает сам диалог. Добавьте <code>autofocus</code> на внутренний элемент, если он должен получить фокус сразу. Фокус остаётся в модальном окне и возвращается к открывающему элементу. Где новые CSS-переходы недоступны, окно закрывается сразу.</p>
         <div class="size-grid"><div><strong data-size="core">864 B</strong><span>ESM-ядро</span></div><div><strong data-size="full">4.11 KiB</strong><span>Весь JavaScript</span></div><div><strong data-size="css">1.45 KiB</strong><span>Все стили</span></div></div>
         <p class="caption">Minified + gzip, уровень 9. Сумма отдельных файлов с общими модулями, каждый учитывается один раз. Размеры берутся из текущей сборки. Стили и скрипты этой документации в размер библиотеки не входят.</p>
         <p><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog">Справочник dialog на MDN ↗</a> · <a href="README.md">README проекта ↗</a></p>
@@ -241,13 +242,13 @@ gallery?.addEventListener('nl:change', event =&gt; {
     </main>
   </div>
 
-  <dialog id="demo-modal" data-nl-modal data-nl-motion="slide-up" class="example-dialog" aria-labelledby="modal-title">
+  <dialog id="demo-modal" data-nl-modal data-nl-mobile-position="top" data-nl-motion="slide-up" class="example-dialog" aria-labelledby="modal-title">
     <div class="dialog-top"><span class="section-meta">Нативный dialog</span><button class="icon-button" data-nl-close aria-label="Закрыть окно">×</button></div>
     <h2 id="modal-title">Всё внимание — здесь</h2><p>Фон недоступен для взаимодействия. Фокус остаётся внутри окна, а после закрытия возвращается к кнопке.</p>
-    <form method="dialog"><label>Как к вам обращаться<input name="name" placeholder="Ваше имя" autofocus></label><div class="dialog-actions"><button class="button primary" value="done">Готово</button><button class="button secondary" value="cancel">Отмена</button></div></form>
+    <form method="dialog"><label>Как к вам обращаться<input name="name" placeholder="Ваше имя"></label><div class="dialog-actions"><button class="button primary" value="done">Готово</button><button class="button secondary" value="cancel">Отмена</button></div></form>
   </dialog>
   <dialog id="demo-menu" data-nl-drawer="end" aria-label="Пример навигации">
-    <div class="dialog-top"><span class="brand">Nano Lightbox</span><button class="icon-button" data-nl-close autofocus aria-label="Закрыть меню">×</button></div><p class="caption">Куда отправимся?</p><nav class="drawer-nav"><a href="#modals">Модальные окна <span>01 ↗</span></a><a href="#gallery">Галереи <span>02 ↗</span></a><a href="#video">Видео <span>03 ↗</span></a><a href="#api">JavaScript API <span>04 ↗</span></a></nav><p class="drawer-bottom">Один dialog. Любое содержимое.</p>
+    <div class="dialog-top"><span class="brand">Nano Lightbox</span><button class="icon-button" data-nl-close aria-label="Закрыть меню">×</button></div><p class="caption">Куда отправимся?</p><nav class="drawer-nav"><a href="#modals">Модальные окна <span>01 ↗</span></a><a href="#gallery">Галереи <span>02 ↗</span></a><a href="#video">Видео <span>03 ↗</span></a><a href="#api">JavaScript API <span>04 ↗</span></a></nav><p class="drawer-bottom">Один dialog. Любое содержимое.</p>
   </dialog>
 </body>
 </html>

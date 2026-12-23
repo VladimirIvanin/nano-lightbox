@@ -14,18 +14,35 @@ dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
 dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
   background: var(--nl-backdrop, rgb(0 0 0 / .65));
 }
+dialog:is([data-nl-modal], [data-nl-drawer]):not(.nl-gallery) {
+  --_nl-screen: 100vh;
+  position: fixed;
+  top: var(--_nl-top, 0px);
+  bottom: var(--_nl-bottom, 0px);
+}
+@supports (height: 100dvh) {
+  dialog:is([data-nl-modal], [data-nl-drawer]):not(.nl-gallery) { --_nl-screen: 100dvh; }
+}
+dialog[data-nl-modal]:not([data-nl-drawer], .nl-gallery) {
+  --_nl-gap-top: max(1rem, env(safe-area-inset-top));
+  --_nl-gap-bottom: max(1rem, env(safe-area-inset-bottom));
+  top: calc(var(--_nl-top, 0px) + var(--_nl-gap-top));
+  bottom: calc(var(--_nl-bottom, 0px) + var(--_nl-gap-bottom));
+  max-height: calc(var(--_nl-height, var(--_nl-screen)) - var(--_nl-gap-top) - var(--_nl-gap-bottom));
+}
+@media (max-width: 720px), (pointer: coarse) {
+  dialog[data-nl-modal][data-nl-mobile-position="top"]:not([data-nl-drawer], .nl-gallery) { margin-top: 0; }
+}
 dialog[data-nl-motion="scale"] { --nl-from: scale(.97); }
 dialog[data-nl-motion="slide-up"] { --nl-from: translateY(.75rem) scale(.985); }
 dialog[data-nl-motion="slide-down"] { --nl-from: translateY(-.75rem) scale(.985); }
 dialog[data-nl-drawer] {
   margin: 0;
-  inset-block: 0;
   inset-inline-start: 0;
   inset-inline-end: auto;
   width: var(--nl-drawer-width, 22rem);
   max-width: 90%;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--_nl-height, var(--_nl-screen));
   max-height: none;
   border-radius: 0;
   overflow-y: auto;

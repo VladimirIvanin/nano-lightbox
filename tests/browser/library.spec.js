@@ -8,13 +8,16 @@ test('modal only loads core, restores scroll and focus through every close route
   await trigger.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);
   await trigger.click();
-  await expect(page.locator('dialog')).toBeVisible();
-  await expect(page.locator('input')).toBeFocused();
+  await expect(page.locator('dialog')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).not.toBeVisible();
+  await expect(page.locator('dialog')).not.toHaveAttribute('autofocus', '');
+  await expect(page.locator('dialog')).not.toHaveAttribute('tabindex', '-1');
   await expect(trigger).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  await page.locator('input').evaluate(input => { input.autofocus = true; });
   await trigger.click();
+  await expect(page.locator('input')).toBeFocused();
   await page.locator('input').fill('Test');
   await page.getByRole('button', { name: 'Отправить' }).click();
   await expect(page.locator('dialog')).not.toBeVisible();
@@ -27,6 +30,61 @@ test('modal only loads core, restores scroll and focus through every close route
   await expect(page.locator('dialog')).not.toBeVisible();
   expect(scripts.some(url => /gallery|thumbs|providers/.test(url))).toBe(false);
   expect(scripts).toHaveLength(2);
+});
+
+test('mobile modal and drawer fit the visible viewport above the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/examples/modal.html');
+  await page.evaluate(() => {
+    const viewport = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: viewport });
+  });
+  const trigger = page.getByRole('button', { name: 'Открыть форму' });
+  const dialog = page.locator('dialog');
+  await trigger.click();
+  const centered = await dialog.boundingBox();
+  expect(centered.y + centered.height / 2).toBeCloseTo(422, 0);
+  await dialog.evaluate(node => { node.dataset.nlMobilePosition = 'top'; });
+  await expect.poll(async () => (await dialog.boundingBox()).y).toBe(16);
+  await dialog.evaluate(node => {
+    node.querySelector('input').focus({ preventScroll: true });
+    const spacer = document.createElement('div');
+    spacer.style.height = '400px';
+    node.querySelector('form').before(spacer);
+    Object.assign(visualViewport, { height: 300, offsetTop: 100 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(() => dialog.evaluate(node => {
+    const field = node.querySelector('input').getBoundingClientRect();
+    const panel = node.getBoundingClientRect();
+    return panel.top === 116 && panel.bottom <= 384 &&
+      field.top >= panel.top && field.bottom <= panel.bottom && node.scrollTop > 0;
+  })).toBe(true);
+  await page.evaluate(() => {
+    Object.assign(visualViewport, { height: innerHeight, offsetTop: 0 });
+    visualViewport.dispatchEvent(new Event('scroll'));
+  });
+  await expect.poll(async () => (await dialog.boundingBox()).y).toBe(16);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(dialog).not.toHaveAttribute('style', /--_nl-/);
+
+  await page.goto('/examples/menu.html');
+  await page.getByRole('button', { name: 'Меню', exact: true }).click();
+  const drawer = page.locator('#menu');
+  await expect(drawer).toBeFocused();
+  await page.evaluate(() => {
+    const viewport = Object.assign(new EventTarget(), { height: 300, offsetTop: 100, scale: 1 });
+    const current = window.visualViewport;
+    for (const name of ['height', 'offsetTop']) Object.defineProperty(current, name, { value: viewport[name] });
+    current.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(async () => {
+    const { y, height } = await drawer.boundingBox();
+    return { y, height };
+  }).toEqual({ y: 100, height: 300 });
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toHaveAttribute('style', /--_nl-/);
 });
 
 test('drawer closes on navigation and desktop breakpoint', async ({ page }) => {
