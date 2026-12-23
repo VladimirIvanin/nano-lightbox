@@ -56,3 +56,30 @@ test('parameters navigation leads to a working example with nested dialogs', asy
   await page.getByRole('button', { name: 'Закрыть панель' }).click();
   await expect(page.locator('#navigation')).toBeHidden();
 });
+
+test('mobile docs show the package version and restore the canvas after overlays', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  try {
+    await page.goto('/site-dist/');
+    const version = page.locator('.site-header .version');
+    const gitHub = page.getByRole('link', { name: 'GitHub ↗', exact: true }).first();
+    await expect(version).toBeVisible();
+    await expect(version).toHaveText(/^[0-9]+\.[0-9]+\.[0-9]+/);
+    const [badge, link] = await Promise.all([version.boundingBox(), gitHub.boundingBox()]);
+    expect(badge.x + badge.width).toBeLessThan(link.x);
+    expect(link.x + link.width).toBeLessThanOrEqual(320);
+
+    const root = page.locator('html');
+    await expect(root).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.getByRole('button', { name: /Открыть модалку/ }).click();
+    await expect(root).toHaveCSS('background-color', 'rgb(136, 140, 148)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.locator('#demo-modal').getByRole('button', { name: 'Закрыть окно' }).click();
+    await expect(root).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+
+    await page.locator('a[data-nl-gallery]').first().click();
+    await expect(root).toHaveCSS('background-color', 'rgb(16, 17, 18)');
+    await page.getByRole('button', { name: 'Close gallery' }).click();
+    await expect(root).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  } finally { await page.close(); }
+});
