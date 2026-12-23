@@ -46,7 +46,9 @@ dialog[data-nl-drawer] {
   max-height: none;
   border-radius: 0;
   overflow-y: auto;
-  padding-block: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-bottom));
+  --_nl-pad: var(--nl-padding, 1.5rem);
+  padding: max(var(--_nl-pad), env(safe-area-inset-top)) max(var(--_nl-pad), env(safe-area-inset-right))
+    max(var(--_nl-pad), env(safe-area-inset-bottom)) max(var(--_nl-pad), env(safe-area-inset-left));
   --nl-from: translateX(-100%);
 }
 dialog[data-nl-drawer="end"] { inset-inline-start: auto; inset-inline-end: 0; --nl-from: translateX(100%); }
@@ -68,12 +70,12 @@ dialog[data-nl-drawer="end"]:dir(rtl) { --nl-from: translateX(-100%); }
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
     transition-property: opacity, display, overlay, transform;
   }
-  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open])),
-  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]))::backdrop {
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]), [data-nl-closing]),
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]), [data-nl-closing])::backdrop {
     opacity: 0;
     pointer-events: none;
   }
-  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open])) {
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]), [data-nl-closing]) {
     transform: var(--nl-from, translateY(.5rem));
   }
   @starting-style {

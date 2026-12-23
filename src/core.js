@@ -21,6 +21,7 @@ export function release(dialog) {
   const session = sessions.get(dialog);
   if (!sessions.delete(dialog)) return;
   session.controller.abort();
+  dialog.removeAttribute('data-nl-closing');
   if (!sessions.size) {
     shared.removals?.disconnect();
     shared.saved();
@@ -29,7 +30,11 @@ export function release(dialog) {
 }
 
 export function open(dialog, opener = document.activeElement) {
-  if (dialog.open) return;
+  if (dialog.open) {
+    if (sessions.has(dialog)) sessions.get(dialog).exit = null;
+    dialog.removeAttribute('data-nl-closing');
+    return;
+  }
   release(dialog);
   const x = scrollX;
   const y = scrollY;
@@ -71,6 +76,11 @@ export function open(dialog, opener = document.activeElement) {
   if (dialog.matches('[data-nl-modal], [data-nl-drawer]')) fitViewport(dialog, options);
   dialog.addEventListener('close', () => { if (!dialog.open) release(dialog); }, options);
   if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
+  if (dialog.hasAttribute('data-nl-drawer')) dialog.addEventListener('cancel', event => {
+    if (event.target !== dialog || !event.isTrusted || event.defaultPrevented ||
+        dialog.getAttribute('closedby')?.toLowerCase() === 'none') return;
+    if (drawerExit(dialog, () => closeNow(dialog))) event.preventDefault();
+  }, options);
   if (!('closedBy' in dialog)) {
     const mode = () => dialog.getAttribute('closedby')?.toLowerCase();
     const outside = event => {
@@ -126,7 +136,32 @@ function fitViewport(dialog, options) {
   resize();
 }
 
+// Keep the drawer modal only until its CSS exit settles when native overlay
+// transitions are unavailable. A release or reopen invalidates this callback.
+export function drawerExit(dialog, done) {
+  const session = sessions.get(dialog);
+  if (!session || !dialog.open || !dialog.isConnected || !dialog.hasAttribute('data-nl-drawer') ||
+      CSS.supports('overlay', 'auto') || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (dialog.hasAttribute('data-nl-closing')) return true;
+  getComputedStyle(dialog).transform;
+  dialog.setAttribute('data-nl-closing', '');
+  const animations = dialog.getAnimations().filter(animation => animation.transitionProperty === 'transform');
+  if (!animations.length) {
+    dialog.removeAttribute('data-nl-closing');
+    return false;
+  }
+  session.exit = animations;
+  Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+    if (sessions.get(dialog) === session && session.exit === animations && dialog.open) done();
+  });
+  return true;
+}
+
 export function close(dialog, value) {
+  if (!drawerExit(dialog, () => closeNow(dialog, value))) closeNow(dialog, value);
+}
+
+function closeNow(dialog, value) {
   dialog.close(value);
   release(dialog);
 }

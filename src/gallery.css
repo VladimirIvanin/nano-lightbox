@@ -7,15 +7,15 @@ dialog.nl-gallery {
   color-scheme: dark;
   box-sizing: border-box;
   margin: 0;
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
+  width: auto;
+  height: auto;
   max-width: none;
   max-height: none;
-  padding: var(--nl-gallery-padding, 16px);
-  padding-top: max(var(--nl-gallery-padding, 16px), env(safe-area-inset-top));
-  padding-bottom: max(var(--nl-gallery-padding, 16px), env(safe-area-inset-bottom));
+  --_nl-pad: var(--nl-gallery-padding, 16px);
+  padding: max(var(--_nl-pad), env(safe-area-inset-top)) max(var(--_nl-pad), env(safe-area-inset-right))
+    max(var(--_nl-pad), env(safe-area-inset-bottom)) max(var(--_nl-pad), env(safe-area-inset-left));
   border-radius: 0;
   overflow: hidden;
   flex-direction: column;

@@ -1,4 +1,4 @@
-import { open as openDialog, close as closeDialog, release } from './core.js';
+import { open as openDialog, drawerExit, release } from './core.js';
 import { isTopDialog } from './dialog-sessions.js';
 import { createGalleryCarousel } from './gallery-carousel.js';
 import { createGalleryShell, galleryAppearance, guardNestedEscape, readGalleryLink } from './gallery-shell.js';
@@ -153,6 +153,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
             event.preventDefault();
             controller.close('cancel');
           } else if (canClose('cancel')) {
+            if (drawerExit(dialog, () => finish('cancel'))) { event.preventDefault(); return; }
             nativeCancel = event;
             setTimeout(() => { if (nativeCancel === event && dialog?.open) nativeCancel = null; });
           } else event.preventDefault();
@@ -185,6 +186,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
       if (state === 'closed' || state === 'destroyed') return true;
       if (state === 'open' && !dialog.open) { finish(nativeReason()); return true; }
       if (!canClose(reason, force)) return false;
+      if (!force && state === 'open' && drawerExit(dialog, () => finish(reason))) return true;
       finish(reason);
       return true;
     },
@@ -250,7 +252,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
     state = 'closed';
     if (galleries.active === controller) galleries.active = null;
     if (isGallery) dialog = null;
-    if (closedDialog) { if (closedDialog.open) closeDialog(closedDialog); else release(closedDialog); }
+    if (closedDialog) { if (closedDialog.open) closedDialog.close(); release(closedDialog); }
     if (isGallery && closedDialog) {
       closedView?.stop();
       stopGalleryPlayers(closedDialog);

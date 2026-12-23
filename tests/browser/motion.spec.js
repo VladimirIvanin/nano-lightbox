@@ -122,3 +122,52 @@ for (const api of ['auto', 'scoped']) {
     await expect(link).toBeFocused();
   });
 }
+
+for (const api of ['auto', 'scoped']) {
+  test(`${api} drawer animates out without overlay transitions`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...args) => args[0] === 'overlay' ? false : supports(...args);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/examples/menu.html');
+    const trigger = page.getByRole('button', { name: 'Меню', exact: true });
+    const drawer = page.locator('#menu');
+    if (api === 'scoped') await page.evaluate(async () => {
+      const { createScope } = await import('/dist/instances.js');
+      window.drawerController = createScope(document.body).modal(document.querySelector('#menu'));
+    });
+    await trigger.click();
+    const result = await drawer.evaluate(async dialog => {
+      await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
+      let closes = 0;
+      dialog.addEventListener('close', () => closes++);
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+      dialog.querySelector('[data-nl-close]').click();
+      const transform = dialog.getAnimations().find(animation => animation.transitionProperty === 'transform');
+      if (transform) transform.currentTime = transform.effect.getTiming().duration / 2;
+      const during = {
+        open: dialog.open, locked: document.body.style.position,
+        toLeft: Boolean(transform && dialog.getBoundingClientRect().left < -1)
+      };
+      await closed;
+      return { during, open: dialog.open, closes, closing: dialog.hasAttribute('data-nl-closing') };
+    });
+    expect(result).toEqual({ during: { open: true, locked: 'fixed', toLeft: true },
+      open: false, closes: 1, closing: false });
+    await expect(trigger).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('');
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await trigger.click();
+    const openAfterClick = await drawer.evaluate(dialog => {
+      dialog.querySelector('[data-nl-close]').click();
+      return dialog.open;
+    });
+    expect(openAfterClick).toBe(false);
+  });
+}

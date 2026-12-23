@@ -6,7 +6,12 @@
 :root { color-scheme: light; --ink: #20242c; --muted: #5d6470; --line: #e5e7eb; --accent: #245bd9; --paper: #f7f8fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 32px; }
-body { margin: 0; font-size: 16px; line-height: 1.7; }
+body {
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font-size: 16px;
+  line-height: 1.7;
+}
 a { color: var(--accent); text-underline-offset: 4px; }
 a:hover { color: #1743a5; }
 button, input { font: inherit; }

@@ -1,3 +1,4 @@
+import { isTopDialog } from './dialog-sessions.js';
 import { resolveMedia } from './providers.js';
 
 export function createGalleryCarousel(dialog, shell, items, { updateThumbs, change, error, labels = {} }) {
@@ -182,8 +183,10 @@ export function createGalleryCarousel(dialog, shell, items, { updateThumbs, chan
     });
     observer.observe(track);
   }
-  dialog.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, video, iframe, [contenteditable]')) return;
+  window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || !isTopDialog(dialog) ||
+        event.composedPath().some(node => node !== dialog && node instanceof HTMLDialogElement && node.open)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest?.('input, textarea, select, video, iframe, [contenteditable]')) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
       step(event.key === 'ArrowRight' ? 1 : -1);

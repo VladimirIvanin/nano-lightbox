@@ -67,7 +67,6 @@ export function createGalleryShell(dialog, options, labels, actions, length, sig
     if (!button.innerHTML.trim()) button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
     button.addEventListener('click', actions[name], { signal });
   }
-  parts.dismiss.autofocus = true;
   parts.previous.hidden = parts.next.hidden = length === 1;
   parts.count.setAttribute('aria-live', 'polite');
   parts.count.setAttribute('aria-atomic', 'true');

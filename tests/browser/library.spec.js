@@ -310,3 +310,25 @@ test('backdrop fallback ignores drags and respects closedby', async ({ page }) =
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
 });
+
+test('gallery opens without focusing a control and covers the page viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/examples/gallery.html');
+  const links = page.locator('main a[data-nl-gallery]');
+  const gallery = page.locator('dialog.nl-gallery');
+  await links.first().click();
+  await expect(gallery).toBeVisible();
+  await expect.poll(() => gallery.evaluate(node => node.contains(document.activeElement))).toBe(false);
+  await expect(gallery.locator('button[autofocus]')).toHaveCount(0);
+  for (const size of [{ width: 390, height: 700 }, { width: 760, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => gallery.boundingBox()).toEqual({ x: 0, y: 0, ...size });
+  }
+  await page.keyboard.press('ArrowRight');
+  await expect(gallery.locator('.nl-count')).toHaveText('2 / 6');
+  await page.keyboard.press('Tab');
+  await expect.poll(() => gallery.evaluate(node => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(gallery).toHaveCount(0);
+  await expect(links.first()).toBeFocused();
+});
