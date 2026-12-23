@@ -92,28 +92,37 @@ test('iOS backdrop comparator switches the same dialog between distinct renderin
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const height = await page.evaluate(() => document.scrollingElement.scrollHeight);
   const dialog = page.locator('#check');
-  const modes = [['native', '', 'none'], ['nano', 'fixed', 'none'], ['absolute', '', 'block'],
-    ['lock', 'fixed', 'none'], ['absolute-lock', 'fixed', 'block']];
-  for (const [mode, lock, shade] of modes) {
+  const modes = [
+    ['native', '', '', 'none'], ['nano', 'fixed', 'hidden', 'none'], ['absolute', '', '', 'block'],
+    ['lock', 'fixed', 'hidden', 'none'], ['absolute-lock', 'fixed', 'hidden', 'block'],
+    ['overflow-lock', '', 'hidden', 'none'], ['fixed-lock', 'fixed', '', 'none'],
+    ['dvh-lock', 'fixed', 'hidden', 'none'],
+  ];
+  for (const [mode, lock, overflow, shade] of modes) {
     const y = await page.evaluate(() => scrollY);
     await page.locator('nav button[data-mode="' + mode + '"]').click();
     await expect(dialog).toHaveAttribute('open', '');
     await expect(dialog).toHaveAttribute('data-mode', mode);
     await expect(page.locator('#page-shade')).toHaveCSS('display', shade);
     expect(await page.evaluate(() => document.body.style.position)).toBe(lock);
+    expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe(overflow);
+    await expect(dialog.locator('output')).toContainText('100dvh: 740 px');
     if (shade === 'block') {
       const bounds = await page.locator('#page-shade').boundingBox();
       expect(bounds.height).toBe(height);
       expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(740);
       expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     }
-    if (mode === 'lock' || mode === 'absolute-lock') {
+    if (lock === 'fixed' && mode !== 'nano') {
       expect(await page.evaluate(() => document.body.style.top)).toBe(-y + 'px');
-      expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('hidden');
+    }
+    if (mode === 'dvh-lock') {
+      expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').height)).toBe('740px');
     }
     await dialog.getByRole('button', { name: 'Закрыть' }).click();
     await expect(dialog).not.toHaveAttribute('open', '');
     await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('');
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
   }
 });

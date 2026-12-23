@@ -15,6 +15,8 @@
   .sample { padding: 10px; margin-block: 8px; border-bottom: 1px solid #ddd; }
   #check { width: min(25rem, calc(100% - 2rem)); --nl-duration: 0ms; --nl-backdrop: rgba(16, 24, 40, .5); }
   #check h2 { margin: 0; }
+  #check[data-mode="dvh-lock"]::backdrop { inset: 0 0 auto; height: 100dvh; }
+  #dvh-probe { position: absolute; inset: 0 auto auto 0; width: 0; height: 100dvh; visibility: hidden; pointer-events: none; }
   #check[data-shade]::backdrop { background: transparent; }
   #page-shade { display: none; position: absolute; inset: 0 0 auto; height: var(--shade-height); z-index: 1; background: rgba(16, 24, 40, .5); pointer-events: none; }
   body:has(#check[data-shade][open]) #page-shade { display: block; }
@@ -29,10 +31,14 @@
     <button type="button" data-mode="absolute">C · Абсолютный фон</button>
     <button type="button" data-mode="lock">D · Нативный + только lock</button>
     <button type="button" data-mode="absolute-lock">E · Абсолютный фон + lock</button>
+    <button type="button" data-mode="overflow-lock">F · Только overflow: hidden</button>
+    <button type="button" data-mode="fixed-lock">G · Только fixed на body</button>
+    <button type="button" data-mode="dvh-lock">H · Фон 100dvh + lock</button>
     <label><input id="short-body" type="checkbox"> body: 100% (длинная страница)</label>
   </nav>
   <div id="samples" aria-hidden="true"></div>
 </main>
+<div id="dvh-probe" aria-hidden="true"></div>
 <div id="page-shade" aria-hidden="true"></div>
 <dialog id="check" data-nl-modal data-nl-mobile-position="top" aria-labelledby="check-title">
   <h2 id="check-title" autofocus tabindex="-1">Фон диалога</h2>
@@ -48,23 +54,24 @@
   const output = document.querySelector('#viewport');
   const samples = document.querySelector('#samples');
   const root = document.documentElement;
+  const probe = document.querySelector('#dvh-probe');
   const shade = document.querySelector('#page-shade');
   document.querySelector('#short-body').addEventListener('change', event => {
     root.toggleAttribute('data-short-body', event.target.checked);
   });
   let before, unlock;
 
-  // Mirror the current core lock on this fixture only. Unlike B, D/E do
+  // Mirror the current core lock on this fixture only. Unlike B, the diagnostic lock modes do
   // not run fitViewport or other Nano Lightbox opening behavior.
-  function lockPage(x, y) {
+  function lockPage(x, y, { fixed = true, overflow = true } = {}) {
     const { body } = document;
     const saved = [root, body].map(node => [node, node.getAttribute('style')]);
     const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
-    Object.assign(body.style, {
+    if (fixed) Object.assign(body.style, {
       position: 'fixed', top: -y + 'px', left: -x + 'px', width: '100%',
       boxSizing: 'border-box', paddingRight: padding + 'px'
     });
-    Object.assign(root.style, { overflowX: 'hidden', overflowY: 'hidden' });
+    if (overflow) Object.assign(root.style, { overflowX: 'hidden', overflowY: 'hidden' });
     return () => {
       for (const [node, style] of saved) {
         if (style === null) node.removeAttribute('style'); else node.setAttribute('style', style);
@@ -83,6 +90,7 @@
     const viewport = window.visualViewport;
     output.textContent = 'Окно: ' + innerHeight + ' px; видимая область: ' +
       (viewport ? Math.round(viewport.height) + ' px' : 'н/д') +
+      '; 100dvh: ' + Math.round(probe.getBoundingClientRect().height) + ' px' +
       '; прокрутка до открытия: ' + Math.round(before.y) + ' px; высота документа: ' + before.height + ' px.';
   }
   document.querySelector('nav').addEventListener('click', event => {
@@ -99,7 +107,12 @@
     if (mode === 'nano') open(dialog, button);
     else {
       dialog.showModal();
-      if (mode === 'lock' || mode === 'absolute-lock') unlock = lockPage(before.x, before.y);
+      if (['lock', 'absolute-lock', 'overflow-lock', 'fixed-lock', 'dvh-lock'].includes(mode)) {
+        unlock = lockPage(before.x, before.y, {
+          fixed: mode !== 'overflow-lock',
+          overflow: mode !== 'fixed-lock',
+        });
+      }
     }
     measure();
   });
@@ -109,6 +122,7 @@
     dialog.removeAttribute('data-shade');
     shade.style.removeProperty('--shade-height');
   });
+  window.addEventListener('resize', measure);
   window.visualViewport?.addEventListener('resize', measure);
 </script>
 </html>
