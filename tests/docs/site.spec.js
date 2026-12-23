@@ -96,7 +96,7 @@ test('iOS backdrop comparator switches the same dialog between distinct renderin
     ['native', '', '', 'none'], ['nano', 'fixed', 'hidden', 'none'], ['absolute', '', '', 'block'],
     ['lock', 'fixed', 'hidden', 'none'], ['absolute-lock', 'fixed', 'hidden', 'block'],
     ['overflow-lock', '', 'hidden', 'none'], ['fixed-lock', 'fixed', '', 'none'],
-    ['dvh-lock', 'fixed', 'hidden', 'none'],
+    ['dvh-lock', 'fixed', 'hidden', 'none'], ['gesture-lock', '', 'hidden', 'none'],
   ];
   for (const [mode, lock, overflow, shade] of modes) {
     const y = await page.evaluate(() => scrollY);
@@ -125,4 +125,33 @@ test('iOS backdrop comparator switches the same dialog between distinct renderin
     await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
   }
+});
+
+test('iOS gesture comparator blocks backdrop and scroll chaining but not internal scrolling or zoom', async ({ page }) => {
+  await page.goto('/site-dist/examples/ios-backdrop.html');
+  await page.locator('[data-mode=gesture-lock]').click();
+  const result = await page.evaluate(async () => {
+    const dialog = document.querySelector('#check');
+    const box = document.querySelector('#gesture-sample');
+    const gesture = (target, endY, fingers = 1) => {
+      const touch = (type, y) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: Array.from({ length: fingers }, () => ({ clientY: y })) });
+        return target.dispatchEvent(event);
+      };
+      touch('touchstart', 100);
+      return touch('touchmove', endY);
+    };
+    const backdrop = gesture(dialog, 60);
+    const inside = gesture(box, 60);
+    box.scrollTop = box.scrollHeight;
+    const edge = gesture(box, 60);
+    const zoom = gesture(dialog, 60, 2);
+    const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.close();
+    await closed;
+    const afterClose = gesture(document.body, 60);
+    return { backdrop, inside, edge, zoom, afterClose };
+  });
+  expect(result).toEqual({ backdrop: false, inside: true, edge: false, zoom: true, afterClose: true });
 });

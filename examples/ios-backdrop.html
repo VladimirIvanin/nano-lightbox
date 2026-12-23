@@ -15,6 +15,8 @@
   .sample { padding: 10px; margin-block: 8px; border-bottom: 1px solid #ddd; }
   #check { width: min(25rem, calc(100% - 2rem)); --nl-duration: 0ms; --nl-backdrop: rgba(16, 24, 40, .5); }
   #check h2 { margin: 0; }
+  #gesture-sample { display: none; max-height: 4.5rem; overflow: auto; overscroll-behavior: contain; border: 1px solid #ddd; }
+  #check[data-mode="gesture-lock"] #gesture-sample { display: block; }
   #check[data-mode="dvh-lock"]::backdrop { inset: 0 0 auto; height: 100dvh; }
   #dvh-probe { position: absolute; inset: 0 auto auto 0; width: 0; height: 100dvh; visibility: hidden; pointer-events: none; }
   #check[data-shade]::backdrop { background: transparent; }
@@ -34,6 +36,7 @@
     <button type="button" data-mode="overflow-lock">F · Только overflow: hidden</button>
     <button type="button" data-mode="fixed-lock">G · Только fixed на body</button>
     <button type="button" data-mode="dvh-lock">H · Фон 100dvh + lock</button>
+    <button type="button" data-mode="gesture-lock">I · Блокировка свайпа без fixed</button>
     <label><input id="short-body" type="checkbox"> body: 100% (длинная страница)</label>
   </nav>
   <div id="samples" aria-hidden="true"></div>
@@ -45,6 +48,9 @@
   <p id="mode-label"></p>
   <p><output id="viewport"></output></p>
   <p><label>Проверка клавиатуры <input inputmode="text"></label></p>
+  <div id="gesture-sample" tabindex="0" role="region" aria-label="Проверка прокрутки внутри диалога">
+    Свайп внутри · 1<br>Свайп внутри · 2<br>Свайп внутри · 3<br>Свайп внутри · 4<br>Свайп внутри · 5<br>Свайп внутри · 6
+  </div>
   <form method="dialog"><button type="submit">Закрыть</button></form>
 </dialog>
 <script type="module">
@@ -79,6 +85,30 @@
       scrollTo({ left: x, top: y, behavior: 'instant' });
     };
   }
+  // Test touch cancellation without moving the document into a fixed layer.
+  // Leave multi-touch zoom and a scrollable descendant alone until its edge.
+  function lockGestures() {
+    const controller = new AbortController();
+    const options = { capture: true, signal: controller.signal };
+    let lastY;
+    document.addEventListener('touchstart', event => {
+      lastY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
+    }, { ...options, passive: true });
+    document.addEventListener('touchmove', event => {
+      if (event.touches.length !== 1 || lastY === undefined) return;
+      const y = event.touches[0].clientY;
+      const delta = lastY - y;
+      lastY = y;
+      if (!delta) return;
+      for (let node = event.target; node instanceof Element && dialog.contains(node); node = node.parentElement) {
+        const max = node.scrollHeight - node.clientHeight;
+        if (max > 1 && /^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)
+          && (delta > 0 ? node.scrollTop < max - 1 : node.scrollTop > 1)) return;
+      }
+      if (event.cancelable) event.preventDefault();
+    }, { ...options, passive: false });
+    return () => controller.abort();
+  }
   for (let i = 1; i <= 28; i++) {
     const row = document.createElement('p');
     row.className = 'sample';
@@ -91,7 +121,8 @@
     output.textContent = 'Окно: ' + innerHeight + ' px; видимая область: ' +
       (viewport ? Math.round(viewport.height) + ' px' : 'н/д') +
       '; 100dvh: ' + Math.round(probe.getBoundingClientRect().height) + ' px' +
-      '; прокрутка до открытия: ' + Math.round(before.y) + ' px; высота документа: ' + before.height + ' px.';
+      '; прокрутка до открытия: ' + Math.round(before.y) + ' px; высота документа: ' + before.height + ' px' +
+      (dialog.dataset.mode === 'gesture-lock' ? '; прокрутка сейчас: ' + Math.round(scrollY) + ' px.' : '.');
   }
   document.querySelector('nav').addEventListener('click', event => {
     const button = event.target.closest('button[data-mode]');
@@ -107,11 +138,13 @@
     if (mode === 'nano') open(dialog, button);
     else {
       dialog.showModal();
-      if (['lock', 'absolute-lock', 'overflow-lock', 'fixed-lock', 'dvh-lock'].includes(mode)) {
-        unlock = lockPage(before.x, before.y, {
-          fixed: mode !== 'overflow-lock',
+      if (['lock', 'absolute-lock', 'overflow-lock', 'fixed-lock', 'dvh-lock', 'gesture-lock'].includes(mode)) {
+        const unlockPage = lockPage(before.x, before.y, {
+          fixed: mode !== 'overflow-lock' && mode !== 'gesture-lock',
           overflow: mode !== 'fixed-lock',
         });
+        const unlockGestures = mode === 'gesture-lock' ? lockGestures() : undefined;
+        unlock = () => { unlockGestures?.(); unlockPage(); };
       }
     }
     measure();
@@ -123,6 +156,7 @@
     shade.style.removeProperty('--shade-height');
   });
   window.addEventListener('resize', measure);
+  window.addEventListener('scroll', measure, { passive: true });
   window.visualViewport?.addEventListener('resize', measure);
 </script>
 </html>
