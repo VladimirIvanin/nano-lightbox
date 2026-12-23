@@ -12,11 +12,11 @@
 
 Отдельно можно выполнить `npm run build:browser`. Бюджеты с баннером: JS до 10 КБ gzip, CSS до 2 КБ gzip. `dist/nano-lightbox.js` сохранён для совместимости существующих подключений.
 
-Пример подключения файлов версии `0.2.0`
+Пример подключения файлов версии `0.3.0`
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/nano-lightbox@0.2.0/browser-build/nano-lightbox.css">
-<script defer src="https://cdn.jsdelivr.net/npm/nano-lightbox@0.2.0/browser-build/nano-lightbox.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/nano-lightbox@0.3.0/browser-build/nano-lightbox.css">
+<script defer src="https://cdn.jsdelivr.net/npm/nano-lightbox@0.3.0/browser-build/nano-lightbox.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   // Здесь библиотека загружена; initializer виджетов получает NanoLightbox.
