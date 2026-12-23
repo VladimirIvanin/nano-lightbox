@@ -150,7 +150,7 @@ open(document.getElementById('contact'), document.activeElement);
 close(document.getElementById('contact'), 'cancel');
 ```
 
-Импорт `core` не устанавливает глобальных обработчиков. `open(dialog, opener?)` открывает готовый нативный диалог и блокирует прокрутку. Повторный вызов для открытого диалога ничего не делает. `close(dialog, value?)` использует нативное закрытие, событие `close` освобождает блокировку и возвращает фокус. Вызов `dialog.close()` и нативная форма также обрабатываются.
+Импорт `core` не устанавливает глобальных обработчиков. `open(dialog, opener?, options?)` открывает готовый нативный диалог и блокирует прокрутку. Повторный вызов для открытого диалога ничего не делает. `close(dialog, value?)` использует нативное закрытие, событие `close` освобождает блокировку. Передайте `{ returnFocus: true }` третьим аргументом, если библиотека должна явно вернуть фокус к `opener`. Вызов `dialog.close()` и нативная форма также обрабатываются.
 
 Пока есть открытые окна, ядро следит за отсоединением диалогов в основном DOM документа. Удалённый диалог закрывается, а блокировка снимается после закрытия последнего окна. При переносе диалога или удалении из Shadow DOM сначала вызовите `close(dialog)`. Для удаления виджета с зарегистрированными контроллерами используйте `scope.destroy()`.
 
@@ -172,11 +172,11 @@ dialog?.addEventListener('nl:change', event => console.log(event.detail.index));
 
 | Компонент | HTML | JavaScript |
 | --- | --- | --- |
-| Модалка | `data-nl-modal`, `data-nl-motion` и `closedby` на `<dialog>`. `data-nl-open="id"` на кнопке открытия и `data-nl-close` внутри окна. | `open(dialog, opener?)` открывает готовое окно. `scope.modal(dialog, { closedby, returnFocus })` настраивает контроллер. |
+| Модалка | `data-nl-modal`, `data-nl-motion` и `closedby` на `<dialog>`. `data-nl-open="id"` на кнопке открытия и `data-nl-close` внутри окна. | `open(dialog, opener?, options?)` открывает готовое окно. `scope.modal(dialog, { closedby, returnFocus })` настраивает контроллер. |
 | Выдвижная панель | `data-nl-drawer="start"` или `"end"` и `closedby` на `<dialog>`. `--nl-drawer-width` задаёт ширину, по умолчанию `22rem`. | Тот же API, что у модалки. |
-| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion`, `data-nl-transition` и `data-nl-loop` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion, transition, loop })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
+| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion`, `data-nl-transition` и `data-nl-loop` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion, transition, loop, returnFocus })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
 
-`closedby` принимает `any` (по умолчанию, фон и Esc), `closerequest` (Esc) или `none` (кнопка и программное закрытие). Контроллер выставляет свой `closedby` при открытии. `returnFocus` по умолчанию включён. Для галереи тема по умолчанию `dark`, альтернатива `light`. `template` принимает селектор или элемент `<template>`. `motion` принимает `scale`, `slide-up` и `slide-down`. Явные JS-настройки оформления галереи имеют приоритет над соответствующими HTML-атрибутами.
+`closedby` принимает `any` (по умолчанию, фон и Esc), `closerequest` (Esc) или `none` (кнопка и программное закрытие). Контроллер выставляет свой `closedby` при открытии. `returnFocus` по умолчанию выключен. Для явного возврата фокуса добавьте `data-nl-return-focus` на модалку/панель или на ссылку галереи (либо её предка), или передайте `returnFocus: true` в JS. Явное `false` имеет приоритет; нативный возврат фокуса самим браузером не отключается. Для галереи тема по умолчанию `dark`, альтернатива `light`. `template` принимает селектор или элемент `<template>`. `motion` принимает `scale`, `slide-up` и `slide-down`. Явные JS-настройки оформления галереи имеют приоритет над соответствующими HTML-атрибутами.
 
 ```html
 <link rel="stylesheet" href="./dist/core.css">
@@ -267,7 +267,7 @@ const gallery = scope.gallery(photos, {
 
 `modal.open(opener?)` принимает открывающий элемент. `gallery.open(indexOrLink?)` принимает индекс с нуля либо DOM-ссылку. В DOM-режиме имя `data-nl-gallery` объединяет ссылки только внутри контейнера контроллера; пустое имя при клике открывает одну ссылку. Программное `open(0)` без ссылки собирает все подходящие ссылки контейнера. Вложенные зарегистрированные контейнеры и области исключаются из родительской выборки. Локальная делегация поддерживает добавленные после регистрации ссылки, `data-nl-open="dialog-id"` и `data-nl-close`. Идентификаторы в HTML должны оставаться уникальными. `auto.js` пропускает зарегистрированные области.
 
-Настройки: `closedby: 'any' | 'closerequest' | 'none'` (по умолчанию `any`), `returnFocus: boolean` (по умолчанию `true`, управляет явным возвратом фокуса библиотекой; браузер также имеет собственное поведение), `labels`. Для галереи также `thumbs: boolean`, `selector` (по умолчанию `a[data-nl-gallery]`) и `items`, а также `theme`, `className`, `template`, `motion`, `transition` и `loop`. `setOptions` объединяет настройки и подписи; новые настройки применяются при следующем открытии. Кнопка закрытия работает при любом `closedby`.
+Настройки: `closedby: 'any' | 'closerequest' | 'none'` (по умолчанию `any`), `returnFocus: boolean` (по умолчанию `false`, управляет только явным возвратом фокуса библиотекой), `labels`. Для галереи также `thumbs: boolean`, `selector` (по умолчанию `a[data-nl-gallery]`) и `items`, а также `theme`, `className`, `template`, `motion`, `transition` и `loop`. `setOptions` объединяет настройки и подписи; новые настройки применяются при следующем открытии. Кнопка закрытия работает при любом `closedby`.
 
 Ключи `labels`: `close`, `previous`, `next`, `original`, `gallery`, `unavailable`, `slide`. Подписи по умолчанию английские. Контент, настройки и подписки независимы. Открытие следующей галереи закрывает предыдущую; отмена `beforeclose` отменяет переключение. Галерея допускается поверх модалки; закрытие или уничтожение родителя освобождает и её.
 

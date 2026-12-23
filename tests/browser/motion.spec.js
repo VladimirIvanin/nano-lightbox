@@ -10,10 +10,10 @@ test.beforeEach(async ({ page }) => {
       <link rel="stylesheet" href="/dist/gallery.css">
       <style>dialog { --nl-duration: 300ms; }</style>
       <button data-nl-open="modal">Open</button>
-      <dialog id="modal" data-nl-modal aria-label="Example">
+      <dialog id="modal" data-nl-modal data-nl-return-focus aria-label="Example">
         <form method="dialog"><button value="done">Done</button></form>
       </dialog>
-      <section data-nl-motion="slide-down">
+      <section data-nl-motion="slide-down" data-nl-return-focus>
         <a href="/examples/assets/one.svg" data-nl-gallery="motion">Photo</a>
         <a href="/motion-clip.mp4" data-nl-gallery="motion">Video</a>
       </section>
@@ -133,6 +133,7 @@ for (const api of ['auto', 'scoped']) {
     await page.goto('/examples/menu.html');
     const trigger = page.getByRole('button', { name: 'Меню', exact: true });
     const drawer = page.locator('#menu');
+    await drawer.evaluate(node => node.setAttribute('data-nl-return-focus', ''));
     if (api === 'scoped') await page.evaluate(async () => {
       const { createScope } = await import('/dist/instances.js');
       window.drawerController = createScope(document.body).modal(document.querySelector('#menu'));

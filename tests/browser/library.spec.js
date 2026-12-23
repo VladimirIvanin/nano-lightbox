@@ -5,6 +5,7 @@ test('modal only loads core, restores scroll and focus through every close route
   page.on('request', req => { if (req.resourceType() === 'script') scripts.push(req.url()); });
   await page.goto('/examples/modal.html');
   const trigger = page.getByRole('button', { name: 'Открыть форму' });
+  await page.locator('#contact').evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await trigger.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);
   await trigger.click();
@@ -48,6 +49,7 @@ test('mobile modal and drawer fit the visible viewport above the keyboard', asyn
   });
   const trigger = page.getByRole('button', { name: 'Открыть форму' });
   const dialog = page.locator('dialog');
+  await dialog.evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await trigger.click();
   const centered = await dialog.boundingBox();
   expect(centered.y + centered.height / 2).toBeCloseTo(422, 0);
@@ -109,6 +111,7 @@ test('drawer closes on navigation and desktop breakpoint', async ({ page }) => {
 
 test('gallery opens in the middle, synchronizes native scroll, thumbnails and resize', async ({ page }) => {
   await page.goto('/examples/gallery.html');
+  await page.locator('main a').nth(1).evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await page.locator('main a').nth(1).click();
   const gallery = page.locator('.nl-gallery');
   await expect(gallery).toBeVisible();
@@ -229,7 +232,7 @@ for (const api of ['auto', 'instances']) {
     await page.goto(api === 'auto' ? '/examples/gallery.html' : '/examples/instances.html');
     await page.evaluate(async api => {
       const parent = document.createElement('dialog');
-      parent.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery>Nested photo</a>';
+      parent.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery data-nl-return-focus>Nested photo</a>';
       document.body.append(parent);
       const link = parent.querySelector('a');
       if (api === 'instances') NanoLightbox.createScope(parent).gallery(parent);
@@ -330,5 +333,48 @@ test('gallery opens without focusing a control and covers the page viewport', as
   await expect.poll(() => gallery.evaluate(node => node.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(gallery).toHaveCount(0);
-  await expect(links.first()).toBeFocused();
+});
+
+test('explicit focus restoration is opt-in in core, auto gallery and scoped controllers', async ({ page }) => {
+  await page.goto('/examples/modal.html');
+  const results = await page.evaluate(async () => {
+    const { open, close } = await import('/dist/core.js');
+    const { openGallery } = await import('/dist/gallery.js');
+    const { createScope } = await import('/dist/instances.js');
+    const root = document.createElement('section');
+    root.innerHTML = '<button>Modal trigger</button><dialog><input></dialog><a href="/examples/assets/one.svg">Gallery trigger</a>';
+    document.body.append(root);
+    const [trigger, dialog, link] = root.children;
+    const calls = [];
+    // Count library calls, not the browser’s internal native restoration.
+    trigger.focus = () => calls.push('modal');
+    link.focus = () => calls.push('gallery');
+    const record = fn => { calls.length = 0; fn(); return calls.slice(); };
+    const results = [
+      record(() => { open(dialog, trigger); close(dialog); }),
+      record(() => { open(dialog, trigger, { returnFocus: true }); close(dialog); })
+    ];
+    dialog.dataset.nlReturnFocus = '';
+    results.push(record(() => { open(dialog, trigger, { returnFocus: false }); close(dialog); }));
+    results.push(record(() => { open(dialog, trigger); close(dialog); }));
+    delete dialog.dataset.nlReturnFocus;
+    const controller = createScope(root).modal(dialog);
+    await controller.open(trigger);
+    results.push(record(() => controller.close()));
+    controller.setOptions({ returnFocus: true });
+    await controller.open(trigger);
+    results.push(record(() => controller.close()));
+    // Programmatic auto gallery uses the same lookup as a clicked gallery link.
+    link.dataset.nlGallery = '';
+    root.append(link);
+    createScope(root).destroy();
+    for (const options of [{}, { returnFocus: true }]) {
+      const gallery = await openGallery(link, options);
+      results.push(record(() => close(gallery)));
+      // Auto-gallery's native close listener releases its single active slot.
+      await new Promise(resolve => gallery.addEventListener('close', resolve, { once: true }));
+    }
+    return results;
+  });
+  expect(results).toEqual([[], ['modal'], [], ['modal'], [], ['modal'], [], ['gallery']]);
 });

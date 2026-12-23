@@ -71,6 +71,8 @@ test('gallery replacement respects cancellation and scope cleanup forces teardow
 });
 
 test('nested modal restores focus and keeps scroll locked until parent closes', async ({ page }) => {
+  await page.locator('#preview-a').evaluate(node => node.setAttribute('data-nl-return-focus', ''));
+  await page.locator('#preview-a a[data-nl-gallery]').evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await page.getByText('Быстрый просмотр A', { exact: true }).click();
   await page.getByText('Фото в быстром просмотре A', { exact: true }).click();
   await expect(page.locator('.nl-gallery [aria-live]')).toHaveText('1 / 1');
@@ -117,6 +119,7 @@ test('DOM refresh, late insertion, JS arrays and empty lists', async ({ page }) 
 
 test('rebuilding an open gallery restores focus to the matching control', async ({ page }) => {
   const photo = page.getByText('Фото A1', { exact: true });
+  await photo.evaluate(node => node.closest('a').setAttribute('data-nl-return-focus', ''));
   await photo.click();
   const dialog = page.locator('dialog.nl-gallery');
   const dismiss = dialog.locator('.nl-dismiss');
@@ -145,7 +148,7 @@ test('legacy parent stays open when a nested gallery vetoes Escape', async ({ pa
     const parent = document.createElement('section');
     parent.setAttribute('role', 'dialog');
     parent.setAttribute('aria-modal', 'true');
-    parent.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery>Legacy photo</a>';
+    parent.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery data-nl-return-focus>Legacy photo</a>';
     document.body.append(parent);
     const gallery = NanoLightbox.createScope(parent).gallery(parent);
     gallery.on('beforeclose', event => event.preventDefault(), { once: true });
@@ -196,6 +199,7 @@ test('per-controller options apply next time and close button works with closedb
 });
 
 test('native parent closure frees both sessions and restores the outer opener', async ({ page }) => {
+  await page.locator('#preview-a').evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await page.getByText('Быстрый просмотр A', { exact: true }).click();
   await page.getByText('Фото в быстром просмотре A', { exact: true }).click();
   await page.evaluate(() => document.getElementById('preview-a').close());

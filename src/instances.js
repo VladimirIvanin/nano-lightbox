@@ -84,7 +84,7 @@ export function createScope(root) {
 }
 
 function createController(scope, container, initial, isGallery, unregister, owns) {
-  let options = { closedby: 'any', returnFocus: true, selector: 'a[data-nl-gallery]', ...initial, labels: { ...initial.labels }, ...(initial.items ? { items: initial.items.map(item => ({ ...item })) } : {}) };
+  let options = { closedby: 'any', selector: 'a[data-nl-gallery]', ...initial, labels: { ...initial.labels }, ...(initial.items ? { items: initial.items.map(item => ({ ...item })) } : {}) };
   let applied, dialog = isGallery ? null : container, state = 'closed', pending, generation = 0;
   let items = [], index = -1, trigger, selection, parent, view, lifecycle, nativeCancel;
   const exits = new Set();
@@ -162,7 +162,7 @@ function createController(scope, container, initial, isGallery, unregister, owns
         if (parent && parent !== dialog) parent.addEventListener('close', () => controller.close('parent', true), { signal: lifecycle.signal });
         if (isGallery) view = renderGallery(dialog, items, applied, changed, error => emit('error', { error }), () => controller.close('button'));
         const openingDialog = dialog;
-        openDialog(openingDialog, applied.returnFocus ? trigger : null);
+        openDialog(openingDialog, trigger, applied);
         if (token !== generation) { release(openingDialog); return false; }
         dialog.addEventListener('keydown', handleEscape, { signal: lifecycle.signal });
         // With no initial focus Escape can reach the window outside the dialog.

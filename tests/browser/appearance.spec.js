@@ -64,7 +64,7 @@ for (const api of ['auto', 'instances']) {
 test('HTML appearance inherits independently and templates retain their markup', async ({ page }) => {
   await page.goto('/examples/gallery.html');
   const trigger = page.locator('a[data-nl-gallery="editorial"]').first();
-  await trigger.evaluate(a => a.dataset.nlTheme = 'dark');
+  await trigger.evaluate(a => { a.dataset.nlTheme = 'dark'; a.dataset.nlReturnFocus = ''; });
   await page.locator('#editorial-template').evaluate(t => t.content.querySelector('.nl-dismiss').textContent = 'Закрыть');
   await trigger.click();
   const dialog = page.locator('.nl-gallery');
@@ -91,6 +91,7 @@ test('overlay fades both images in place and keeps media and controls within the
   await page.goto('/examples/gallery.html');
   await page.addStyleTag({ content: 'dialog.nl-gallery.overlay-gallery { --nl-duration: 0ms; --nl-slide-duration: 2s; }' });
   const trigger = page.getByRole('link', { name: 'Галерея поверх страницы' });
+  await trigger.evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await trigger.click();
   const dialog = page.locator('.overlay-gallery[open]');
   const track = dialog.locator('.nl-track');

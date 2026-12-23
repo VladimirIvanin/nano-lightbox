@@ -21,7 +21,8 @@ export async function openGallery(trigger, options = {}) {
     const dialog = document.createElement('dialog');
     dialog.className = 'nl-gallery';
     dialog.setAttribute('aria-label', trigger.dataset.nlLabel || 'Media gallery');
-    const shell = createGalleryShell(dialog, galleryAppearance(trigger, options), {
+    const appearance = galleryAppearance(trigger, options);
+    const shell = createGalleryShell(dialog, appearance, {
       close: 'Close gallery', previous: 'Previous slide', next: 'Next slide'
     }, { dismiss, previous: () => carousel.step(-1), next: () => carousel.step(1) }, links.length, lifetime.signal);
     const items = links.map(readGalleryLink);
@@ -55,7 +56,7 @@ export async function openGallery(trigger, options = {}) {
       });
     }
     document.body.append(dialog);
-    open(dialog, trigger);
+    open(dialog, trigger, appearance);
     active = dialog;
     galleries.active = session;
     dialog.addEventListener('close', () => { if (!dialog.open) finish(); }, events);

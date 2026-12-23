@@ -29,7 +29,9 @@ export function release(dialog) {
   if (!sessions.size || [...sessions.keys()].pop().contains(session.opener)) session.opener?.focus({ preventScroll: true });
 }
 
-export function open(dialog, opener = document.activeElement) {
+export function open(dialog, opener = document.activeElement, {
+  returnFocus = dialog.hasAttribute('data-nl-return-focus') && dialog.dataset.nlReturnFocus !== 'false'
+} = {}) {
   if (dialog.open) {
     if (sessions.has(dialog)) sessions.get(dialog).exit = null;
     dialog.removeAttribute('data-nl-closing');
@@ -72,7 +74,7 @@ export function open(dialog, opener = document.activeElement) {
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  sessions.set(dialog, { opener, controller });
+  sessions.set(dialog, { opener: returnFocus ? opener : null, controller });
   if (dialog.matches('[data-nl-modal], [data-nl-drawer]')) fitViewport(dialog, options);
   dialog.addEventListener('close', () => { if (!dialog.open) release(dialog); }, options);
   if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
