@@ -15,6 +15,7 @@ for (const gutter of ['auto', 'stable both-edges']) {
       return { top: Math.round(top), left: Math.round(left), y: scrollY };
     });
     const opener = page.locator('[data-nl-open="motion-modal"]');
+    await page.locator('#motion-modal').evaluate(dialog => dialog.dataset.nlScrollLock = 'true');
     await opener.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     expect(await page.evaluate(() => innerWidth - document.body.getBoundingClientRect().width)).toBeGreaterThanOrEqual(10);
     const before = await geometry();
@@ -45,3 +46,27 @@ for (const gutter of ['auto', 'stable both-edges']) {
     await expect.poll(() => page.locator('html').evaluate(html => [html.style.paddingLeft, html.style.paddingRight])).toEqual(['', '']);
   });
 }
+
+test('default containment keeps the classic scrollbar and viewport layout', async ({ page }) => {
+  await page.route(/https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
+  await page.goto('/site-dist/', { waitUntil: 'domcontentloaded' });
+  await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 15px }' });
+  const opener = page.locator('[data-nl-open="motion-modal"]');
+  await opener.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const state = () => page.evaluate(() => ({
+    width: document.documentElement.clientWidth, overflow: document.documentElement.style.overflowY
+  }));
+  const before = await state();
+  expect(before.width).toBeLessThan(1440);
+  await opener.click();
+  const dialog = page.locator('#motion-modal');
+  await expect(dialog).toBeVisible();
+  expect(await state()).toEqual(before);
+  expect(await dialog.evaluate(node => {
+    const backdrop = getComputedStyle(node, '::backdrop');
+    return [getComputedStyle(node).overscrollBehaviorY, backdrop.overflowY, backdrop.overscrollBehaviorY];
+  })).toEqual(['contain', 'hidden', 'contain']);
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toHaveAttribute('data-nl-contained', '');
+  expect(await state()).toEqual(before);
+});

@@ -133,7 +133,10 @@ for (const api of ['auto', 'scoped']) {
     await page.goto('/examples/menu.html');
     const trigger = page.getByRole('button', { name: 'Меню', exact: true });
     const drawer = page.locator('#menu');
-    await drawer.evaluate(node => node.setAttribute('data-nl-return-focus', ''));
+    await drawer.evaluate(node => {
+      node.dataset.nlReturnFocus = '';
+      node.dataset.nlScrollLock = 'true';
+    });
     if (api === 'scoped') await page.evaluate(async () => {
       const { createScope } = await import('/dist/instances.js');
       window.drawerController = createScope(document.body).modal(document.querySelector('#menu'));
@@ -222,6 +225,7 @@ test('drawer fallback waits for an opacity-only custom exit', async ({ page }) =
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/examples/menu.html');
+  await page.locator('#menu').evaluate(dialog => dialog.dataset.nlScrollLock = 'true');
   await page.getByRole('button', { name: 'Меню', exact: true }).click();
   const result = await page.locator('#menu').evaluate(async dialog => {
     dialog.style.setProperty('--nl-exit-to', 'none');

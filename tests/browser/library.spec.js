@@ -165,6 +165,7 @@ test('core handles nested locks and immediate close-reopen', async ({ page }) =>
   await page.evaluate(async () => {
     const { open, close } = await import('/dist/core.js');
     const first = document.getElementById('contact');
+    first.dataset.nlScrollLock = 'true';
     open(first);
     close(first);
     open(first);
@@ -200,9 +201,7 @@ test('scroll lock releases only declarations it still owns', async ({ page }) =>
     body.setProperty('overflow-y', 'hidden');
     root.setProperty('overflow-x', 'clip', 'important');
     root.setProperty('overflow-y', 'auto');
-    open(parent);
-    open(child);
-    open(leaf);
+    for (const dialog of [parent, child, leaf]) open(dialog, null, { scrollLock: true });
     body.setProperty('overflow-y', 'auto');
     body.setProperty('--shop', 'updated');
     root.setProperty('overflow-y', 'scroll', 'important');
@@ -237,7 +236,7 @@ for (const api of ['auto', 'instances']) {
       const link = parent.querySelector('a');
       if (api === 'instances') NanoLightbox.createScope(parent).gallery(parent);
       const { open, close } = await import('/dist/core.js');
-      open(parent, document.body);
+      open(parent, document.body, { scrollLock: true });
       let outerEscapes = 0;
       window.outerEscapes = () => outerEscapes;
       document.addEventListener('keydown', event => {
@@ -407,10 +406,10 @@ test('iPad-style touch lock keeps the body in flow and only lets the top dialog 
       send('touchstart', 100, 100);
       return send('touchmove', 100 - x, 100 - y);
     };
-    const unlocked = add({ scrollLock: false });
+    const unlocked = add();
     const optedOut = gesture(document.body) && document.documentElement.style.overflowY === 'auto';
     close(unlocked);
-    const parent = add();
+    const parent = add({ scrollLock: true });
     const child = add();
     const box = child.firstElementChild;
     const noFixed = document.body.style.position === '';
@@ -454,7 +453,7 @@ test('scroll lock belongs to the windows that request it', async ({ page }) => {
     open(parent);
     check();
     const modal = parent.matches(':modal');
-    open(child);
+    open(child, null, { scrollLock: true });
     check();
     open(leaf, null, { scrollLock: false });
     check();
@@ -482,19 +481,22 @@ test('static and scoped galleries can opt out of scroll lock', async ({ page }) 
     const { openGallery } = await import('/dist/gallery.js');
     const { createScope } = await import('/dist/instances.js');
     const root = document.createElement('section');
-    root.dataset.nlScrollLock = 'false';
     root.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery>Photo</a>';
     document.body.append(root);
     const link = root.firstElementChild;
     const states = [];
     const check = (dialog) => states.push([dialog.matches(':modal'), document.documentElement.style.overflowY]);
-    for (const options of [{}, { scrollLock: true }]) {
+    const checkAuto = async options => {
       const dialog = await openGallery(link, options);
       check(dialog);
       const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
       close(dialog);
       await closed;
-    }
+    };
+    await checkAuto({});
+    root.dataset.nlScrollLock = 'true';
+    await checkAuto({});
+    await checkAuto({ scrollLock: false });
     const scope = createScope(root);
     const gallery = scope.gallery(root, { scrollLock: false });
     await gallery.open(0);
@@ -506,5 +508,5 @@ test('static and scoped galleries can opt out of scroll lock', async ({ page }) 
     scope.destroy();
     return states;
   });
-  expect(result).toEqual([[true, ''], [true, 'hidden'], [true, ''], [true, 'hidden']]);
+  expect(result).toEqual([[true, ''], [true, 'hidden'], [true, ''], [true, ''], [true, 'hidden']]);
 });

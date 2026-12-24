@@ -71,7 +71,10 @@ test('gallery replacement respects cancellation and scope cleanup forces teardow
 });
 
 test('nested modal restores focus and keeps scroll locked until parent closes', async ({ page }) => {
-  await page.locator('#preview-a').evaluate(node => node.setAttribute('data-nl-return-focus', ''));
+  await page.locator('#preview-a').evaluate(node => {
+    node.dataset.nlReturnFocus = '';
+    node.dataset.nlScrollLock = 'true';
+  });
   await page.locator('#preview-a a[data-nl-gallery]').evaluate(node => node.setAttribute('data-nl-return-focus', ''));
   await page.getByText('Быстрый просмотр A', { exact: true }).click();
   await page.getByText('Фото в быстром просмотре A', { exact: true }).click();

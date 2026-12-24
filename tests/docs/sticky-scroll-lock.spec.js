@@ -8,6 +8,7 @@ for (const id of ['motion-modal', 'demo-menu']) {
     await page.goto('/site-dist/', { waitUntil: 'domcontentloaded' });
     const opener = page.locator(`[data-nl-open="${id}"]`);
     const dialog = page.locator(`#${id}`);
+    await dialog.evaluate(node => node.dataset.nlScrollLock = 'true');
     const state = () => page.locator('.sidebar').evaluate(sidebar => {
       const { top, left } = sidebar.getBoundingClientRect();
       return { top: Math.round(top), left: Math.round(left), y: scrollY };

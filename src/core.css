@@ -11,6 +11,11 @@ dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
   overflow: auto;
   overscroll-behavior: contain;
 }
+dialog[data-nl-contained]:modal { overscroll-behavior: contain; }
+dialog[data-nl-contained]:modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
 dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
   background: var(--nl-backdrop, rgb(0 0 0 / .65));
 }

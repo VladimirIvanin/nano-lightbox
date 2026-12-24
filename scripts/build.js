@@ -56,5 +56,5 @@ const browser = await buildBrowser();
 const report = { gzipBytes: { core, modal, gallery, thumbnailsIncrement: full - gallery, full, instances, script, css, browserScript: browser.script, browserCss: browser.css }, files: sizes };
 console.log(JSON.stringify(report, null, 2));
 await writeFile('dist/sizes.json', JSON.stringify(report, null, 2));
-// Include per-dialog scroll lock; keep the browser bundle limits.
-if (core > 2840 || full > 8664 || css > 2528 || instances > 10240 || script > 10240) throw new Error('Gzip budget exceeded');
+// Include default scroll containment and optional strict lock; keep the browser bundle limits.
+if (core > 2864 || full > 8688 || css > 2552 || instances > 10240 || script > 10240) throw new Error('Gzip budget exceeded');

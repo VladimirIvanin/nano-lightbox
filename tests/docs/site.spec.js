@@ -127,6 +127,7 @@ test('custom modal fades its backdrop before releasing the top layer', async ({ 
   await modal.evaluate(dialog => {
     dialog.style.setProperty('--nl-enter-duration', '0ms');
     dialog.style.setProperty('--nl-exit-duration', '30s');
+    dialog.dataset.nlScrollLock = 'true';
   });
 
   for (const action of ['button', 'form', 'backdrop', 'Escape']) {

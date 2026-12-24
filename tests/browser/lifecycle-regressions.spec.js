@@ -116,6 +116,7 @@ test('removing nested scoped and auto dialogs releases their sessions', async ({
     opener.dataset.nlOpen = 'auto-dialog';
     const outer = document.createElement('dialog');
     outer.id = 'auto-dialog';
+    outer.dataset.nlScrollLock = 'true';
     outer.append(opener);
     document.body.append(outer);
     opener.click();

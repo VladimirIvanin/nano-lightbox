@@ -82,6 +82,7 @@ export function release(dialog) {
   if (!sessions.delete(dialog)) return;
   session.controller.abort();
   dialog.removeAttribute('data-nl-closing');
+  dialog.removeAttribute('data-nl-contained');
   if (!sessions.size) shared.removals?.disconnect();
   if (shared.saved && ![...sessions.values()].some(session => session.scrollLock !== false)) {
     const restore = shared.saved;
@@ -93,7 +94,7 @@ export function release(dialog) {
 
 export function open(dialog, opener = document.activeElement, {
   returnFocus = dialog.hasAttribute('data-nl-return-focus') && dialog.dataset.nlReturnFocus !== 'false',
-  scrollLock = dialog.dataset.nlScrollLock !== 'false'
+  scrollLock = dialog.hasAttribute('data-nl-scroll-lock') && dialog.dataset.nlScrollLock !== 'false'
 } = {}) {
   if (dialog.open) {
     if (sessions.has(dialog)) sessions.get(dialog).exit = null;
@@ -117,7 +118,8 @@ export function open(dialog, opener = document.activeElement, {
   finally { restoreFocusAttributes(); }
   if (!dialog.isConnected) dialog.close();
   if (!dialog.open) return;
-  if (scrollLock !== false && !shared.saved) {
+  dialog.setAttribute('data-nl-contained', '');
+  if (scrollLock && !shared.saved) {
     const root = document.documentElement;
     const { platform, maxTouchPoints } = navigator;
     const touch = /^(iPhone|iPad|iPod)$/.test(platform) || (platform === 'MacIntel' && maxTouchPoints > 1);
