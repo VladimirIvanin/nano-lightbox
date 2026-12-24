@@ -148,3 +148,21 @@ test('custom modal fades its backdrop before releasing the top layer', async ({ 
     if (action === 'form') expect(await modal.evaluate(dialog => dialog.returnValue)).toBe('done');
   }
 });
+
+test('documentation loads styles and closing script from the same cache revision', async ({ page }) => {
+  const paths = [
+    'dist/core.css', 'dist/gallery.css', 'dist/thumbs.css', 'docs/docs.css',
+    'dist/auto.js', 'docs/docs.js', 'dist/core.js', 'dist/sizes.json',
+  ];
+  const requests = new Map();
+  page.on('request', request => {
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/site-dist\//, '');
+    if (paths.includes(path)) requests.set(path, url.searchParams.get('v'));
+  });
+  await page.goto('/site-dist/');
+  await expect.poll(() => requests.size).toBe(paths.length);
+  const versions = [...new Set(requests.values())];
+  expect(versions).toHaveLength(1);
+  expect(versions[0]).toMatch(/^[a-f0-9]{12}$/);
+});
