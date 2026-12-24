@@ -102,8 +102,14 @@ test('the documentation menu and custom modal use their configured transitions',
   await menu.getByRole('button', { name: 'Закрыть меню' }).click();
   await expect(menu).not.toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: /Открыть модалку/ }).click();
+  const basic = page.locator('#demo-modal');
+  await expect(basic).toHaveCSS('transition-duration', '0.18s');
+  await expect(basic).toHaveCSS('--nl-enter-from', '');
+  await basic.getByRole('button', { name: 'Закрыть окно' }).click();
+  await expect(basic).not.toBeVisible();
   await page.getByRole('button', { name: 'Попробовать свою анимацию' }).click();
-  const modal = page.locator('#demo-modal');
+  const modal = page.locator('#motion-modal');
   await expect(modal).toHaveCSS('transition-duration', '0.3s');
   await expect(modal).toHaveCSS('--nl-enter-from', 'translateY(20%) scale(.9)');
   await expect(modal).toHaveCSS('--nl-exit-to', 'translateY(20%) scale(.9)');
@@ -117,7 +123,7 @@ test('custom modal fades its backdrop before releasing the top layer', async ({ 
   await page.setViewportSize({ width: 390, height: 790 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/site-dist/');
-  const modal = page.locator('#demo-modal');
+  const modal = page.locator('#motion-modal');
   await modal.evaluate(dialog => {
     dialog.style.setProperty('--nl-enter-duration', '0ms');
     dialog.style.setProperty('--nl-exit-duration', '30s');

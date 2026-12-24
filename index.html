@@ -237,7 +237,7 @@ gallery?.addEventListener('nl:change', event =&gt; {
   --nl-backdrop-enter-ease: ease-in-out;
   --nl-backdrop-exit-ease: ease-in-out;
 }</code></pre></div>
-        <p><button class="button primary" data-nl-open="demo-modal">Попробовать свою анимацию</button></p>
+        <p><button class="button primary" data-nl-open="motion-modal">Попробовать свою анимацию</button></p>
         <p>Плавный вход требует <code>@starting-style</code>. Чтобы подложка и окно плавно исчезали до нативного закрытия, добавьте <code>data-nl-animate-close</code> и закрывайте окно через <code>data-nl-close</code> или <code>close(dialog)</code> библиотеки. В примере форма также вызывает <code>close(dialog, value)</code> после проверки полей. Прямой вызов нативного <code>dialog.close()</code> не ждёт эту анимацию. При включённом «Уменьшении движения» обе фазы мгновенные.</p>
       </section>
 
@@ -258,6 +258,11 @@ gallery?.addEventListener('nl:change', event =&gt; {
   <dialog id="demo-modal" data-nl-modal data-nl-animate-close data-nl-mobile-position="top" data-nl-motion="slide-up" class="example-dialog" aria-labelledby="modal-title">
     <div class="dialog-top"><span class="section-meta">Нативный dialog</span><button type="button" class="icon-button" data-nl-close aria-label="Закрыть окно"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
     <h2 id="modal-title">Всё внимание — здесь</h2><p>Фон недоступен для взаимодействия. Tab перемещает фокус внутри окна. После закрытия фокусом управляет браузер.</p>
+    <form method="dialog"><label>Как к вам обращаться<input name="name" placeholder="Ваше имя"></label><div class="dialog-actions"><button class="button primary" value="done">Готово</button><button class="button secondary" value="cancel">Отмена</button></div></form>
+  </dialog>
+  <dialog id="motion-modal" data-nl-modal data-nl-animate-close data-nl-mobile-position="top" data-nl-motion="slide-up" class="example-dialog" aria-labelledby="motion-modal-title">
+    <div class="dialog-top"><span class="section-meta">Нативный dialog</span><button type="button" class="icon-button" data-nl-close aria-label="Закрыть окно"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+    <h2 id="motion-modal-title">Всё внимание — здесь</h2><p>Фон недоступен для взаимодействия. Tab перемещает фокус внутри окна. После закрытия фокусом управляет браузер.</p>
     <form method="dialog"><label>Как к вам обращаться<input name="name" placeholder="Ваше имя"></label><div class="dialog-actions"><button class="button primary" value="done">Готово</button><button class="button secondary" value="cancel">Отмена</button></div></form>
   </dialog>
   <dialog id="demo-menu" data-nl-drawer="end" aria-label="Пример навигации">

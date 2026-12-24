@@ -114,7 +114,7 @@ td:first-child { color: var(--ink); }
 .example-dialog label { display: block; font-size: 13px; margin-top: 24px; }
 .example-dialog input { display: block; width: 100%; padding: 10px 12px; border: 1px solid #bdc4cf; border-radius: 6px; margin-top: 8px; font-size: 16px; }
 .dialog-actions { display: flex; gap: 12px; margin-top: 24px; }
-#demo-modal {
+#motion-modal {
   --nl-enter-from: translateY(20%) scale(.9);
   --nl-enter-duration: 300ms;
   --nl-enter-ease: ease-in-out;
