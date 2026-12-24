@@ -97,6 +97,8 @@ npm run dev
 }
 ```
 
+Чтобы модалка гарантированно дождалась выхода окна и подложки на Safari, добавьте `data-nl-animate-close` к `dialog[data-nl-modal]` и закрывайте через `data-nl-close` или библиотечный `close(dialog, value)`. Esc и разрешённый тап по фону также ждут переход. Нативный `dialog.close()` и необработанный `method="dialog"` не ждут этот переход; для формы перехватите `submit` после валидации, вызовите `event.preventDefault()` и передайте `event.submitter?.value` в библиотечный `close`.
+
 Фон и окно появляются плавно в браузерах с поддержкой `@starting-style`. При поддержке `display` и `overlay` окно закрывается нативно с переходом. Без `overlay` боковая панель при закрытии через библиотеку остаётся модальной до конца перехода. Прямой вызов нативного `dialog.close()` и отправка `method="dialog"` в таких браузерах закрывают окно сразу. Настройка `prefers-reduced-motion: reduce` отключает оба перехода.
 
 Для галереи укажите `data-nl-motion` на ссылке или ближайшем предке с этим атрибутом. Параметр `motion` в `openGallery(link, { motion: 'scale' })` и `scope.gallery(container, { motion: 'slide-down' })` имеет приоритет над HTML.

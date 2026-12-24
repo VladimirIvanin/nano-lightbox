@@ -1,5 +1,12 @@
 import { close } from '../dist/core.js';
 
+const demoModal = document.querySelector('#demo-modal');
+demoModal?.querySelector('form[method="dialog"]')?.addEventListener('submit', event => {
+  if (event.defaultPrevented) return;
+  event.preventDefault();
+  close(demoModal, event.submitter?.value);
+});
+
 for (const tablist of document.querySelectorAll('[role="tablist"]')) {
   const tabs = [...tablist.querySelectorAll('[role="tab"]')];
   function activate(selected) {

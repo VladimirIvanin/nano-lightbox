@@ -85,6 +85,8 @@ dialog[data-nl-drawer="end"]:dir(rtl) { --nl-from: translateX(-100%); }
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
     transition-property: opacity, display, overlay, transform;
   }
+  dialog[data-nl-animate-close] { transition-property: opacity, transform; }
+  dialog[data-nl-animate-close]::backdrop { transition-property: opacity; }
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]), [data-nl-closing]),
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]), [data-nl-closing])::backdrop {
     opacity: 0;

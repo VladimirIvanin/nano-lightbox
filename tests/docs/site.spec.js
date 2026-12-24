@@ -108,3 +108,40 @@ test('the documentation menu and custom modal use their configured transitions',
   await modal.getByRole('button', { name: 'Закрыть окно' }).click();
   await expect(modal).toHaveCSS('transition-duration', '0.24s');
 });
+
+test('custom modal fades its backdrop before releasing the top layer', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 790 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/site-dist/');
+  const modal = page.locator('#demo-modal');
+  await modal.evaluate(dialog => {
+    dialog.style.setProperty('--nl-enter-duration', '0ms');
+    dialog.style.setProperty('--nl-exit-duration', '30s');
+  });
+
+  for (const action of ['button', 'form', 'backdrop', 'Escape']) {
+    await page.getByRole('button', { name: 'Попробовать свою анимацию' }).click();
+    await expect(modal).toBeVisible();
+    if (action === 'button') await modal.getByRole('button', { name: 'Закрыть окно' }).click();
+    if (action === 'form') await modal.getByRole('button', { name: 'Готово' }).click();
+    if (action === 'backdrop') await page.mouse.click(10, 775);
+    if (action === 'Escape') await page.keyboard.press('Escape');
+    await expect(modal).toHaveAttribute('data-nl-closing', '');
+    await expect(modal).toHaveAttribute('open', '');
+    const state = await modal.evaluate(dialog => {
+      const transitions = dialog.getAnimations({ subtree: true });
+      for (const transition of transitions) transition.currentTime = 15000;
+      const backdrop = Number(getComputedStyle(dialog, '::backdrop').opacity);
+      const locked = document.documentElement.style.overflowY === 'hidden';
+      for (const transition of transitions) transition.finish();
+      return { backdrop, locked };
+    });
+    expect(state.backdrop).toBeGreaterThan(0);
+    expect(state.backdrop).toBeLessThan(1);
+    expect(state.locked).toBe(true);
+    await expect(modal).not.toHaveAttribute('open', '');
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
+    if (action === 'form') expect(await modal.evaluate(dialog => dialog.returnValue)).toBe('done');
+  }
+});

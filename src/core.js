@@ -141,7 +141,7 @@ export function open(dialog, opener = document.activeElement, {
   dialog.addEventListener('pointerdown', event => guardTouchClick(dialog, event), { ...options, capture: true });
   dialog.addEventListener('close', () => { if (!dialog.open) release(dialog); }, options);
   if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
-  if (dialog.hasAttribute('data-nl-drawer')) dialog.addEventListener('cancel', event => {
+  if (dialog.matches('[data-nl-drawer], [data-nl-animate-close]')) dialog.addEventListener('cancel', event => {
     if (event.target !== dialog || !event.isTrusted || event.defaultPrevented ||
         dialog.getAttribute('closedby')?.toLowerCase() === 'none') return;
     if (drawerExit(dialog, () => closeNow(dialog))) event.preventDefault();
@@ -201,12 +201,13 @@ function fitViewport(dialog, options) {
   resize();
 }
 
-// Keep the drawer modal only until its CSS exit settles when native overlay
-// transitions are unavailable. A release or reopen invalidates this callback.
+// Keep an explicitly animated dialog (or a legacy drawer) modal until CSS
+// exit settles. A release or reopen invalidates this callback.
 export function drawerExit(dialog, done) {
   const session = sessions.get(dialog);
-  if (!session || !dialog.open || !dialog.isConnected || !dialog.hasAttribute('data-nl-drawer') ||
-      CSS.supports('overlay', 'auto') || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (!session || !dialog.open || !dialog.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      (!dialog.hasAttribute('data-nl-animate-close') &&
+       (!dialog.hasAttribute('data-nl-drawer') || CSS.supports('overlay', 'auto')))) return false;
   if (dialog.hasAttribute('data-nl-closing')) return true;
   getComputedStyle(dialog).transform;
   dialog.setAttribute('data-nl-closing', '');

@@ -238,7 +238,7 @@ gallery?.addEventListener('nl:change', event =&gt; {
   --nl-backdrop-exit-ease: ease-in-out;
 }</code></pre></div>
         <p><button class="button primary" data-nl-open="demo-modal">Попробовать свою анимацию</button></p>
-        <p>Плавный вход требует <code>@starting-style</code>. Плавный выход модалки и галереи требует поддержки переходов <code>display</code> и <code>overlay</code>; меню, закрываемое через библиотеку, имеет запасной переход без <code>overlay</code>. При включённом «Уменьшении движения» обе фазы мгновенные.</p>
+        <p>Плавный вход требует <code>@starting-style</code>. Чтобы подложка и окно плавно исчезали до нативного закрытия, добавьте <code>data-nl-animate-close</code> и закрывайте окно через <code>data-nl-close</code> или <code>close(dialog)</code> библиотеки. В примере форма также вызывает <code>close(dialog, value)</code> после проверки полей. Прямой вызов нативного <code>dialog.close()</code> не ждёт эту анимацию. При включённом «Уменьшении движения» обе фазы мгновенные.</p>
       </section>
 
       <section id="compatibility">
@@ -255,7 +255,7 @@ gallery?.addEventListener('nl:change', event =&gt; {
     </main>
   </div>
 
-  <dialog id="demo-modal" data-nl-modal data-nl-mobile-position="top" data-nl-motion="slide-up" class="example-dialog" aria-labelledby="modal-title">
+  <dialog id="demo-modal" data-nl-modal data-nl-animate-close data-nl-mobile-position="top" data-nl-motion="slide-up" class="example-dialog" aria-labelledby="modal-title">
     <div class="dialog-top"><span class="section-meta">Нативный dialog</span><button type="button" class="icon-button" data-nl-close aria-label="Закрыть окно"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
     <h2 id="modal-title">Всё внимание — здесь</h2><p>Фон недоступен для взаимодействия. Tab перемещает фокус внутри окна. После закрытия фокусом управляет браузер.</p>
     <form method="dialog"><label>Как к вам обращаться<input name="name" placeholder="Ваше имя"></label><div class="dialog-actions"><button class="button primary" value="done">Готово</button><button class="button secondary" value="cancel">Отмена</button></div></form>
