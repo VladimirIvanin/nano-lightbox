@@ -56,5 +56,5 @@ const browser = await buildBrowser();
 const report = { gzipBytes: { core, modal, gallery, thumbnailsIncrement: full - gallery, full, instances, script, css, browserScript: browser.script, browserCss: browser.css }, files: sizes };
 console.log(JSON.stringify(report, null, 2));
 await writeFile('dist/sizes.json', JSON.stringify(report, null, 2));
-// Include the iOS touch scroll-lock fallback without relaxing the browser bundle limits.
-if (core > 2496 || full > 8320 || css > 2432 || instances > 10240 || script > 10240) throw new Error('Gzip budget exceeded');
+// Include iOS touch lock and click-through protection; keep the browser bundle limits.
+if (core > 2688 || full > 8512 || css > 2432 || instances > 10240 || script > 10240) throw new Error('Gzip budget exceeded');

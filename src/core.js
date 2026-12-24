@@ -51,6 +51,32 @@ function lockTouch() {
   return () => controller.abort();
 }
 
+// WebKit can re-hit-test a touch click after light-dismiss closes the modal
+// on pointerup. Keep a guard for that gesture, not for the next deliberate tap.
+function guardTouchClick(dialog, down) {
+  if (!down.isTrusted || !down.isPrimary || down.pointerType !== 'touch') return;
+  const controller = new AbortController();
+  const options = { capture: true, signal: controller.signal };
+  const stop = () => controller.abort();
+  let lifted = false;
+  window.addEventListener('pointerdown', stop, options);
+  window.addEventListener('pointercancel', stop, options);
+  window.addEventListener('pointerup', event => {
+    if (event.pointerId === down.pointerId) {
+      lifted = true;
+      setTimeout(stop, 750);
+    }
+  }, options);
+  window.addEventListener('click', event => {
+    if (!event.isTrusted || !event.detail) return;
+    stop();
+    if (lifted && (!dialog.open || !dialog.isConnected) && !event.composedPath().includes(dialog)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, options);
+}
+
 export function release(dialog) {
   const session = sessions.get(dialog);
   if (!sessions.delete(dialog)) return;
@@ -112,6 +138,7 @@ export function open(dialog, opener = document.activeElement, {
   const options = { signal: controller.signal };
   sessions.set(dialog, { opener: returnFocus ? opener : null, controller });
   if (dialog.matches('[data-nl-modal], [data-nl-drawer]')) fitViewport(dialog, options);
+  dialog.addEventListener('pointerdown', event => guardTouchClick(dialog, event), { ...options, capture: true });
   dialog.addEventListener('close', () => { if (!dialog.open) release(dialog); }, options);
   if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
   if (dialog.hasAttribute('data-nl-drawer')) dialog.addEventListener('cancel', event => {
