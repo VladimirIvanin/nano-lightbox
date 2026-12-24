@@ -68,6 +68,7 @@ test('mobile docs show the package version and restore the canvas after overlays
     const gitHub = page.getByRole('link', { name: 'GitHub ↗', exact: true }).first();
     await expect(version).toBeVisible();
     await expect(version).toHaveText(packageVersion);
+    await expect(page.locator(".page-footer span")).toHaveText(`Nano Lightbox · ${packageVersion}`);
     await expect(page.getByRole('link', { name: /Последний релиз/ })).toHaveAttribute('href', 'https://github.com/VladimirIvanin/nano-lightbox/releases/latest');
     const [badge, link] = await Promise.all([version.boundingBox(), gitHub.boundingBox()]);
     expect(badge.x + badge.width).toBeLessThan(link.x);
