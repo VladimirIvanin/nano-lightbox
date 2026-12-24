@@ -116,5 +116,6 @@ export function galleryAppearance(trigger, options = {}) {
   inherited.loop = !!loop && loop.dataset.nlLoop !== 'false';
   const focus = trigger.closest('[data-nl-return-focus]');
   inherited.returnFocus = !!focus && focus.dataset.nlReturnFocus !== 'false';
+  inherited.scrollLock = trigger.closest('[data-nl-scroll-lock]')?.dataset.nlScrollLock !== 'false';
   return { ...inherited, ...options };
 }

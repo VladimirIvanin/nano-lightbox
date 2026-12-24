@@ -391,11 +391,11 @@ test('iPad-style touch lock keeps the body in flow and only lets the top dialog 
     document.documentElement.style.setProperty('overflow-y', 'auto', 'important');
     scrollTo(0, 300);
     const before = scrollY;
-    const add = () => {
+    const add = (options) => {
       const dialog = document.createElement('dialog');
       dialog.innerHTML = '<div style="height:80px;overflow:auto"><div style="height:320px">Scroll</div></div>';
       document.body.append(dialog);
-      open(dialog);
+      open(dialog, null, options);
       return dialog;
     };
     const gesture = (target, y = 40, x = 0, fingers = 1) => {
@@ -407,6 +407,9 @@ test('iPad-style touch lock keeps the body in flow and only lets the top dialog 
       send('touchstart', 100, 100);
       return send('touchmove', 100 - x, 100 - y);
     };
+    const unlocked = add({ scrollLock: false });
+    const optedOut = gesture(document.body) && document.documentElement.style.overflowY === 'auto';
+    close(unlocked);
     const parent = add();
     const child = add();
     const box = child.firstElementChild;
@@ -424,7 +427,7 @@ test('iPad-style touch lock keeps the body in flow and only lets the top dialog 
     const parentStillLocked = !gesture(document.body) && gesture(parent.firstElementChild);
     close(parent);
     return {
-      noFixed, rootHidden, background, lowerDialog, inside, bottom, up, zoom, horizontal, parentStillLocked,
+      optedOut, noFixed, rootHidden, background, lowerDialog, inside, bottom, up, zoom, horizontal, parentStillLocked,
       after: gesture(document.body), before, restored: scrollY,
       rootStyle: document.documentElement.style.overflowY,
       rootPriority: document.documentElement.style.getPropertyPriority('overflow-y'),
@@ -432,8 +435,76 @@ test('iPad-style touch lock keeps the body in flow and only lets the top dialog 
   });
   expect(result.before).toBe(300);
   expect(result).toEqual({
-    noFixed: true, rootHidden: true, background: false, lowerDialog: false, inside: true, bottom: false,
+    optedOut: true, noFixed: true, rootHidden: true, background: false, lowerDialog: false, inside: true, bottom: false,
     up: true, zoom: true, horizontal: true, parentStillLocked: true, after: true,
     before: 300, restored: 300, rootStyle: 'auto', rootPriority: 'important',
   });
+});
+
+test('scroll lock belongs to the windows that request it', async ({ page }) => {
+  await page.goto('/examples/modal.html');
+  const result = await page.evaluate(async () => {
+    const { open, close } = await import('/dist/core.js');
+    const root = document.documentElement.style;
+    const add = () => document.body.appendChild(document.createElement('dialog'));
+    const parent = add(), child = add(), leaf = add();
+    parent.dataset.nlScrollLock = 'false';
+    const states = [];
+    const check = () => states.push(root.overflowY);
+    open(parent);
+    check();
+    const modal = parent.matches(':modal');
+    open(child);
+    check();
+    open(leaf, null, { scrollLock: false });
+    check();
+    close(child);
+    check();
+    close(leaf);
+    check();
+    close(parent);
+    open(parent, null, { scrollLock: true });
+    open(child, null, { scrollLock: false });
+    check();
+    close(child);
+    check();
+    close(parent);
+    check();
+    return { modal, states };
+  });
+  expect(result).toEqual({ modal: true, states: ['', 'hidden', 'hidden', '', '', 'hidden', 'hidden', ''] });
+});
+
+test('static and scoped galleries can opt out of scroll lock', async ({ page }) => {
+  await page.goto('/examples/modal.html');
+  const result = await page.evaluate(async () => {
+    const { close } = await import('/dist/core.js');
+    const { openGallery } = await import('/dist/gallery.js');
+    const { createScope } = await import('/dist/instances.js');
+    const root = document.createElement('section');
+    root.dataset.nlScrollLock = 'false';
+    root.innerHTML = '<a href="/examples/assets/one.svg" data-nl-gallery>Photo</a>';
+    document.body.append(root);
+    const link = root.firstElementChild;
+    const states = [];
+    const check = (dialog) => states.push([dialog.matches(':modal'), document.documentElement.style.overflowY]);
+    for (const options of [{}, { scrollLock: true }]) {
+      const dialog = await openGallery(link, options);
+      check(dialog);
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+      close(dialog);
+      await closed;
+    }
+    const scope = createScope(root);
+    const gallery = scope.gallery(root, { scrollLock: false });
+    await gallery.open(0);
+    check(gallery.dialog);
+    gallery.close();
+    gallery.setOptions({ scrollLock: true });
+    await gallery.open(0);
+    check(gallery.dialog);
+    scope.destroy();
+    return states;
+  });
+  expect(result).toEqual([[true, ''], [true, 'hidden'], [true, ''], [true, 'hidden']]);
 });

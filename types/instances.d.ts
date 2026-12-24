@@ -16,6 +16,7 @@ export interface GalleryLabels {
 export interface ModalOptions {
   closedby?: CloseMode;
   returnFocus?: boolean;
+  scrollLock?: boolean;
   labels?: Partial<GalleryLabels>;
 }
 

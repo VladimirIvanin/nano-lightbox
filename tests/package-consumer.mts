@@ -14,10 +14,10 @@ import { createThumbs } from 'nano-lightbox/thumbs';
 const dialog = document.createElement('dialog');
 const link = document.createElement('a');
 const root = document.createElement('section');
-open(dialog, link);
+open(dialog, link, { scrollLock: false });
 close(dialog, 'done');
 release(dialog);
-const compact = await openGallery(link, { motion: 'slide-down', transition: 'fade', loop: true });
+const compact = await openGallery(link, { motion: 'slide-down', transition: 'fade', loop: true, scrollLock: false });
 compact?.addEventListener('nl:change', event => event.detail.index.toFixed());
 compact?.addEventListener('close', event => event.preventDefault());
 const media: ResolvedMedia = resolveMedia(link.href);
@@ -25,11 +25,11 @@ createThumbs(dialog, [link], index => index.toFixed())(0);
 
 const scope: Scope = createScope(root);
 const found: Scope | undefined = getScope(root);
-const modal = scope.modal(dialog, { closedby: 'any' });
+const modal = scope.modal(dialog, { closedby: 'any', scrollLock: false });
 const opened: boolean = await modal.open(link);
 const items: readonly GalleryItem[] = [{ src: media.src }];
 const gallery = scope.gallery(root, { thumbs: true, items });
-gallery.setOptions({ items: null });
+gallery.setOptions({ items: null, scrollLock: true });
 gallery.setItems(items);
 gallery.on('change', event => {
   event.detail.controller.goTo(event.detail.index);

@@ -82,15 +82,18 @@ export function release(dialog) {
   if (!sessions.delete(dialog)) return;
   session.controller.abort();
   dialog.removeAttribute('data-nl-closing');
-  if (!sessions.size) {
-    shared.removals?.disconnect();
-    shared.saved();
+  if (!sessions.size) shared.removals?.disconnect();
+  if (shared.saved && ![...sessions.values()].some(session => session.scrollLock !== false)) {
+    const restore = shared.saved;
+    shared.saved = null;
+    restore();
   }
   if (!sessions.size || [...sessions.keys()].pop().contains(session.opener)) session.opener?.focus({ preventScroll: true });
 }
 
 export function open(dialog, opener = document.activeElement, {
-  returnFocus = dialog.hasAttribute('data-nl-return-focus') && dialog.dataset.nlReturnFocus !== 'false'
+  returnFocus = dialog.hasAttribute('data-nl-return-focus') && dialog.dataset.nlReturnFocus !== 'false',
+  scrollLock = dialog.dataset.nlScrollLock !== 'false'
 } = {}) {
   if (dialog.open) {
     if (sessions.has(dialog)) sessions.get(dialog).exit = null;
@@ -114,7 +117,7 @@ export function open(dialog, opener = document.activeElement, {
   finally { restoreFocusAttributes(); }
   if (!dialog.isConnected) dialog.close();
   if (!dialog.open) return;
-  if (!sessions.size) {
+  if (scrollLock !== false && !shared.saved) {
     const root = document.documentElement;
     const { platform, maxTouchPoints } = navigator;
     const touch = /^(iPhone|iPad|iPod)$/.test(platform) || (platform === 'MacIntel' && maxTouchPoints > 1);
@@ -145,6 +148,8 @@ export function open(dialog, opener = document.activeElement, {
       restoreRoot();
       scrollTo({ left: x, top: y, behavior: 'instant' });
     };
+  }
+  if (!sessions.size) {
     shared.removals ||= new MutationObserver(() => {
       for (const dialog of sessions.keys()) if (!dialog.isConnected) close(dialog);
     });
@@ -152,7 +157,7 @@ export function open(dialog, opener = document.activeElement, {
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  sessions.set(dialog, { opener: returnFocus ? opener : null, controller });
+  sessions.set(dialog, { opener: returnFocus ? opener : null, controller, scrollLock });
   if (dialog.matches('[data-nl-modal], [data-nl-drawer]')) fitViewport(dialog, options);
   dialog.addEventListener('pointerdown', event => guardTouchClick(dialog, event), { ...options, capture: true });
   dialog.addEventListener('close', () => { if (!dialog.open) release(dialog); }, options);

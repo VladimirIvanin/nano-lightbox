@@ -6,6 +6,7 @@ export interface GalleryAppearance {
   transition?: 'slide' | 'fade';
   loop?: boolean;
   returnFocus?: boolean;
+  scrollLock?: boolean;
 }
 
 export interface GalleryDialog extends HTMLDialogElement {

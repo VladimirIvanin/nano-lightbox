@@ -184,6 +184,12 @@ document.querySelector('#trigger').addEventListener('click', () =&gt; {
   });
 &lt;/script&gt;</code></pre></div>
         <p><code>--nl-duration</code> задаёт длительность анимации диалога и фона (по умолчанию <code>180ms</code>), <code>--nl-backdrop</code> — цвет фона (<code>rgb(0 0 0 / .65)</code>). Задавайте эти переменные на нужном диалоге или классе галереи.</p>
+        <h3>Блокировка прокрутки фона</h3>
+        <p>По умолчанию включена. Добавьте <code>data-nl-scroll-lock="false"</code> на модалку, панель, ссылку галереи или её предка. В JavaScript передайте <code>scrollLock: false</code> в <code>open</code>, <code>openGallery</code>, <code>scope.modal</code> или <code>scope.gallery</code>. Явная опция имеет приоритет над HTML. Модальность сохраняется, а другое открытое окно может всё ещё удерживать блокировку.</p>
+        <div class="code-block"><div class="code-title">JavaScript <button data-copy>Копировать</button></div><pre><code>// Блокируем прокрутку только на узких экранах.
+await openGallery(link, {
+  scrollLock: matchMedia('(max-width: 767px)').matches
+});</code></pre></div>
         <h3>Порядок слоёв</h3>
         <p><code>showModal()</code> помещает диалог в верхний слой браузера. Последний открытый диалог рисуется поверх предыдущих, поэтому галерея из примера видна поверх модалки. Обычный <code>z-index</code> страницы не меняет порядок нативных диалогов. Внутри диалога <code>z-index</code> по-прежнему управляет порядком его элементов. Для выпадающих меню и уведомлений задайте сам диалог контейнером или порталом, если компонент умеет выбирать место рендера. <a href="https://developer.mozilla.org/en-US/docs/Glossary/Top_layer">Верхний слой на MDN ↗</a></p>
       </section>

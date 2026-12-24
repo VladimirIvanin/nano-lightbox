@@ -4,7 +4,7 @@
 
 Модалки, меню и лента слайдов используют `overscroll-behavior: contain` для ограничения передачи прокрутки за границы контейнера. Внутри слайда применяется только `overscroll-behavior-y: contain`, чтобы горизонтальные жесты доходили до Scroll Snap ленты. Для миниатюр применяется `overscroll-behavior-x: contain`. Значение `contain` сохраняет возможность упругого отскока. Свойство действует на scroll-контейнеры, CSS снаружи стороннего iframe не управляет прокруткой его документа. [Описание на MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overscroll-behavior)
 
-Поддержка `contain` начинается с Chrome 63, Firefox 59 и Safari/iOS 16. В Safari и старых Chromium/Firefox есть ограничения для контейнеров без прокручиваемого переполнения. В Safari 15.5 свойство игнорируется. Ядро скрывает переполнение корневого элемента и восстанавливает позицию при закрытии. На iPhone и iPad вместо фиксации `body` оно блокирует вертикальный свайп по фону, сохраняя прокрутку верхнего диалога и масштабирование двумя пальцами. В остальных браузерах ядро по-прежнему фиксирует `body`. [Данные совместимости MDN](https://github.com/mdn/browser-compat-data/blob/main/css/properties/overscroll-behavior.json)
+Поддержка `contain` начинается с Chrome 63, Firefox 59 и Safari/iOS 16. В Safari и старых Chromium/Firefox есть ограничения для контейнеров без прокручиваемого переполнения. В Safari 15.5 свойство игнорируется. При включённой блокировке ядро скрывает переполнение корневого элемента и восстанавливает позицию после закрытия последнего окна, которому нужна блокировка. На iPhone и iPad оно также блокирует вертикальный свайп по фону, сохраняя прокрутку верхнего диалога и масштабирование двумя пальцами. `body` не фиксируется. [Данные совместимости MDN](https://github.com/mdn/browser-compat-data/blob/main/css/properties/overscroll-behavior.json)
 
 ## Запуск примеров
 
@@ -169,6 +169,13 @@ close(document.getElementById('contact'), 'cancel');
 
 Импорт `core` не устанавливает глобальных обработчиков. `open(dialog, opener?, options?)` открывает готовый нативный диалог и блокирует прокрутку. Повторный вызов для открытого диалога ничего не делает. `close(dialog, value?)` использует нативное закрытие, событие `close` освобождает блокировку. Передайте `{ returnFocus: true }` третьим аргументом, если библиотека должна явно вернуть фокус к `opener`. Вызов `dialog.close()` и нативная форма также обрабатываются.
 
+По умолчанию прокрутка фона блокируется. Чтобы отключить блокировку, задайте `data-nl-scroll-lock="false"` на диалоге (модалке или панели), ссылке галереи или её предке. В JavaScript передайте `{ scrollLock: false }` в `open`, `openGallery`, `scope.modal` или `scope.gallery`; явная опция имеет приоритет над HTML. Настройка не отключает нативную модальность и не снимает блокировку другого открытого окна.
+
+```js
+// Блокировать прокрутку только на узких экранах.
+await openGallery(link, { scrollLock: matchMedia('(max-width: 767px)').matches });
+```
+
 Пока есть открытые окна, ядро следит за отсоединением диалогов в основном DOM документа. Удалённый диалог закрывается, а блокировка снимается после закрытия последнего окна. При переносе диалога или удалении из Shadow DOM сначала вызовите `close(dialog)`. Для удаления виджета с зарегистрированными контроллерами используйте `scope.destroy()`.
 
 ```js
@@ -189,9 +196,9 @@ dialog?.addEventListener('nl:change', event => console.log(event.detail.index));
 
 | Компонент | HTML | JavaScript |
 | --- | --- | --- |
-| Модалка | `data-nl-modal`, `data-nl-motion` и `closedby` на `<dialog>`. `data-nl-open="id"` на кнопке открытия и `data-nl-close` внутри окна. | `open(dialog, opener?, options?)` открывает готовое окно. `scope.modal(dialog, { closedby, returnFocus })` настраивает контроллер. |
+| Модалка | `data-nl-modal`, `data-nl-motion` и `closedby` на `<dialog>`. `data-nl-open="id"` на кнопке открытия и `data-nl-close` внутри окна. | `open(dialog, opener?, options?)` открывает готовое окно. `scope.modal(dialog, { closedby, returnFocus, scrollLock })` настраивает контроллер. |
 | Выдвижная панель | `data-nl-drawer="start"` или `"end"` и `closedby` на `<dialog>`. `--nl-drawer-width` задаёт ширину, по умолчанию `22rem`. | Тот же API, что у модалки. |
-| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion`, `data-nl-transition` и `data-nl-loop` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion, transition, loop, returnFocus })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
+| Галерея | `data-nl-gallery` и данные слайда на ссылке. `data-nl-theme`, `data-nl-template`, `data-nl-class`, `data-nl-motion`, `data-nl-transition` и `data-nl-loop` на ссылке или предке. `data-nl-thumbs` на предке включает миниатюры в компактном режиме. | `openGallery(link, { theme, template, className, motion, transition, loop, returnFocus, scrollLock })`. `scope.gallery(container, options)` также принимает `closedby`, `returnFocus`, `labels`, `thumbs`, `selector` и `items`. |
 
 `closedby` принимает `any` (по умолчанию, фон и Esc), `closerequest` (Esc) или `none` (кнопка и программное закрытие). Контроллер выставляет свой `closedby` при открытии. `returnFocus` по умолчанию выключен. Для явного возврата фокуса добавьте `data-nl-return-focus` на модалку/панель или на ссылку галереи (либо её предка), или передайте `returnFocus: true` в JS. Явное `false` имеет приоритет; нативный возврат фокуса самим браузером не отключается. Для галереи тема по умолчанию `dark`, альтернатива `light`. `template` принимает селектор или элемент `<template>`. `motion` принимает `scale`, `slide-up` и `slide-down`. Явные JS-настройки оформления галереи имеют приоритет над соответствующими HTML-атрибутами.
 
@@ -284,7 +291,7 @@ const gallery = scope.gallery(photos, {
 
 `modal.open(opener?)` принимает открывающий элемент. `gallery.open(indexOrLink?)` принимает индекс с нуля либо DOM-ссылку. В DOM-режиме имя `data-nl-gallery` объединяет ссылки только внутри контейнера контроллера; пустое имя при клике открывает одну ссылку. Программное `open(0)` без ссылки собирает все подходящие ссылки контейнера. Вложенные зарегистрированные контейнеры и области исключаются из родительской выборки. Локальная делегация поддерживает добавленные после регистрации ссылки, `data-nl-open="dialog-id"` и `data-nl-close`. Идентификаторы в HTML должны оставаться уникальными. `auto.js` пропускает зарегистрированные области.
 
-Настройки: `closedby: 'any' | 'closerequest' | 'none'` (по умолчанию `any`), `returnFocus: boolean` (по умолчанию `false`, управляет только явным возвратом фокуса библиотекой), `labels`. Для галереи также `thumbs: boolean`, `selector` (по умолчанию `a[data-nl-gallery]`) и `items`, а также `theme`, `className`, `template`, `motion`, `transition` и `loop`. `setOptions` объединяет настройки и подписи; новые настройки применяются при следующем открытии. Кнопка закрытия работает при любом `closedby`.
+Настройки: `closedby: 'any' | 'closerequest' | 'none'` (по умолчанию `any`), `returnFocus: boolean` (по умолчанию `false`, управляет только явным возвратом фокуса библиотекой), `scrollLock: boolean` (по умолчанию `true`), `labels`. Для галереи также `thumbs: boolean`, `selector` (по умолчанию `a[data-nl-gallery]`) и `items`, а также `theme`, `className`, `template`, `motion`, `transition` и `loop`. `setOptions` объединяет настройки и подписи; новые настройки применяются при следующем открытии. Кнопка закрытия работает при любом `closedby`.
 
 Ключи `labels`: `close`, `previous`, `next`, `original`, `gallery`, `unavailable`, `slide`. Подписи по умолчанию английские. Контент, настройки и подписки независимы. Открытие следующей галереи закрывает предыдущую; отмена `beforeclose` отменяет переключение. Галерея допускается поверх модалки; закрытие или уничтожение родителя освобождает и её.
 
