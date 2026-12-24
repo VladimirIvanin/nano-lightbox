@@ -86,12 +86,12 @@ npm run dev
 
 ```css
 .my-modal {
-  --nl-enter-from: translateY(24px) scale(.94);
-  --nl-enter-duration: 320ms;
-  --nl-enter-ease: cubic-bezier(.22, .61, .36, 1);
-  --nl-exit-to: translateY(14px) scale(.96);
-  --nl-exit-duration: 240ms;
-  --nl-exit-ease: cubic-bezier(.4, 0, 1, 1);
+  --nl-enter-from: translateY(20%) scale(.9);
+  --nl-enter-duration: 300ms;
+  --nl-enter-ease: ease-in-out;
+  --nl-exit-to: translateY(20%) scale(.9);
+  --nl-exit-duration: 300ms;
+  --nl-exit-ease: ease-in-out;
   --nl-backdrop-enter-ease: ease-in-out;
   --nl-backdrop-exit-ease: ease-in-out;
 }

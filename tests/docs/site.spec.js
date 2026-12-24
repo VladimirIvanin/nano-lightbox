@@ -104,9 +104,12 @@ test('the documentation menu and custom modal use their configured transitions',
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'Попробовать свою анимацию' }).click();
   const modal = page.locator('#demo-modal');
-  await expect(modal).toHaveCSS('transition-duration', '0.32s');
+  await expect(modal).toHaveCSS('transition-duration', '0.3s');
+  await expect(modal).toHaveCSS('--nl-enter-from', 'translateY(20%) scale(.9)');
+  await expect(modal).toHaveCSS('--nl-exit-to', 'translateY(20%) scale(.9)');
+  expect(await modal.evaluate(node => getComputedStyle(node, '::backdrop').transitionTimingFunction)).toBe('ease-in-out');
   await modal.getByRole('button', { name: 'Закрыть окно' }).click();
-  await expect(modal).toHaveCSS('transition-duration', '0.24s');
+  await expect(modal).toHaveCSS('transition-duration', '0.3s');
 });
 
 test('custom modal fades its backdrop before releasing the top layer', async ({ page }) => {

@@ -115,12 +115,12 @@ td:first-child { color: var(--ink); }
 .example-dialog input { display: block; width: 100%; padding: 10px 12px; border: 1px solid #bdc4cf; border-radius: 6px; margin-top: 8px; font-size: 16px; }
 .dialog-actions { display: flex; gap: 12px; margin-top: 24px; }
 #demo-modal {
-  --nl-enter-from: translateY(24px) scale(.94);
-  --nl-enter-duration: 320ms;
-  --nl-enter-ease: cubic-bezier(.22, .61, .36, 1);
-  --nl-exit-to: translateY(14px) scale(.96);
-  --nl-exit-duration: 240ms;
-  --nl-exit-ease: cubic-bezier(.4, 0, 1, 1);
+  --nl-enter-from: translateY(20%) scale(.9);
+  --nl-enter-duration: 300ms;
+  --nl-enter-ease: ease-in-out;
+  --nl-exit-to: translateY(20%) scale(.9);
+  --nl-exit-duration: 300ms;
+  --nl-exit-ease: ease-in-out;
   --nl-backdrop-enter-ease: ease-in-out;
   --nl-backdrop-exit-ease: ease-in-out;
 }
