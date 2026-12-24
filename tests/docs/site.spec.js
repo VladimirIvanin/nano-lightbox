@@ -34,7 +34,7 @@ test('parameters navigation leads to a working example with nested dialogs', asy
   const section = page.locator('#parameters');
   await expect(section.getByRole('heading', { name: 'Параметры' })).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Порядок слоёв' })).toBeVisible();
-  const example = await section.locator('.code-block code').textContent();
+  const example = await section.locator('.code-block code').filter({ hasText: /id="details"/ }).textContent();
   await page.route('**/site-dist/parameters-example.html', route => route.fulfill({
     contentType: 'text/html; charset=utf-8', body: `<!doctype html><meta charset="utf-8">${example}`
   }));
