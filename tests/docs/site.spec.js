@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const { version: packageVersion } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
 test('GitHub Pages subdirectory loads documentation, size data and browser example', async ({ page }) => {
   const errors = [];
@@ -64,7 +67,8 @@ test('mobile docs show the package version and restore the canvas after overlays
     const version = page.locator('.site-header .version');
     const gitHub = page.getByRole('link', { name: 'GitHub ↗', exact: true }).first();
     await expect(version).toBeVisible();
-    await expect(version).toHaveText(/^[0-9]+\.[0-9]+\.[0-9]+/);
+    await expect(version).toHaveText(packageVersion);
+    await expect(page.getByRole('link', { name: /Последний релиз/ })).toHaveAttribute('href', 'https://github.com/VladimirIvanin/nano-lightbox/releases/latest');
     const [badge, link] = await Promise.all([version.boundingBox(), gitHub.boundingBox()]);
     expect(badge.x + badge.width).toBeLessThan(link.x);
     expect(link.x + link.width).toBeLessThanOrEqual(320);
