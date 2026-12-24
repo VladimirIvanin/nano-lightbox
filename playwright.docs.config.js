@@ -4,7 +4,11 @@ export default defineConfig({
   testDir: './tests/docs',
   use: { baseURL, reducedMotion: 'reduce' },
   projects: [
-    { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'chromium', testIgnore: '**/backdrop-gutter.spec.js', use: { browserName: 'chromium' } },
+    { name: 'chromium-classic', testMatch: '**/backdrop-gutter.spec.js', use: {
+      browserName: 'chromium',
+      launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] }
+    } },
     { name: 'firefox', testMatch: '**/sticky-scroll-lock.spec.js', use: { browserName: 'firefox' } },
     { name: 'webkit', testMatch: '**/backdrop-tap.spec.js', use: { browserName: 'webkit' } },
   ],

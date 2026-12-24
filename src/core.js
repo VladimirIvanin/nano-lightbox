@@ -118,14 +118,30 @@ export function open(dialog, opener = document.activeElement, {
     const root = document.documentElement;
     const { platform, maxTouchPoints } = navigator;
     const touch = /^(iPhone|iPad|iPod)$/.test(platform) || (platform === 'MacIntel' && maxTouchPoints > 1);
-    // Keep sticky elements anchored to the scrolled viewport, especially in Firefox.
+    // Reserve the lost layout width as padding, not a viewport gutter: Chromium
+    // clips the top-layer backdrop to the gutter, even with a wider backdrop.
+    const reserved = !touch && getComputedStyle(root).scrollbarGutter?.startsWith('stable');
+    const before = !touch && (reserved || innerWidth > root.clientWidth) && root.getBoundingClientRect();
     const properties = [['overflow-x', 'hidden'], ['overflow-y', 'hidden']];
-    if (!touch && innerWidth > root.clientWidth && getComputedStyle(root).scrollbarGutter === 'auto')
-      properties.push(['scrollbar-gutter', 'stable']);
+    if (reserved) properties.push(['scrollbar-gutter', 'auto']);
     const restoreTouch = touch && lockTouch();
     const restoreRoot = lockStyle(root.style, properties);
+    let restorePadding;
+    if (before) {
+      const after = root.getBoundingClientRect();
+      const gap = after.width - before.width;
+      if (gap > 0) {
+        const left = Math.min(gap, Math.max(0, before.left - after.left));
+        const css = getComputedStyle(root);
+        restorePadding = lockStyle(root.style, [
+          ...(left ? [['padding-left', (parseFloat(css.paddingLeft) + left) + 'px']] : []),
+          ...(gap > left ? [['padding-right', (parseFloat(css.paddingRight) + gap - left) + 'px']] : [])
+        ]);
+      }
+    }
     shared.saved = () => {
       if (restoreTouch) restoreTouch();
+      restorePadding?.();
       restoreRoot();
       scrollTo({ left: x, top: y, behavior: 'instant' });
     };
