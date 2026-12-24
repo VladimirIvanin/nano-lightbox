@@ -43,7 +43,7 @@ test('opening cancellation, promise deduplication and destroy during opening', a
     const cancelled = await gallery.open(0); remove();
     const first = gallery.open(0), same = first === gallery.open(1);
     scope.destroy();
-    return { cancelled, same, opened: await first, state: gallery.state, exists: !!NanoLightbox.getScope(root), lock: document.body.style.position };
+    return { cancelled, same, opened: await first, state: gallery.state, exists: !!NanoLightbox.getScope(root), lock: document.documentElement.style.overflowY };
   });
   expect(result).toEqual({ cancelled: false, same: true, opened: false, state: 'destroyed', exists: false, lock: '' });
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
@@ -65,7 +65,7 @@ test('gallery replacement respects cancellation and scope cleanup forces teardow
     let error;
     try { scopes[1].destroy(); } catch (cause) { error = cause.name; }
     scopes[1].destroy(); roots[1].remove();
-    return { blocked, opened, a: a.state, b: b.state, cleanups, error, lock: document.body.style.position };
+    return { blocked, opened, a: a.state, b: b.state, cleanups, error, lock: document.documentElement.style.overflowY };
   });
   expect(result).toEqual({ blocked: false, opened: true, a: 'closed', b: 'destroyed', cleanups: [1, 2], error: 'AggregateError', lock: '' });
 });
@@ -78,10 +78,10 @@ test('nested modal restores focus and keeps scroll locked until parent closes', 
   await expect(page.locator('.nl-gallery [aria-live]')).toHaveText('1 / 1');
   await page.keyboard.press('Escape');
   await expect(page.getByText('Фото в быстром просмотре A', { exact: true })).toBeFocused();
-  expect(await page.evaluate(() => document.body.style.position)).toBe('fixed');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('hidden');
   await page.keyboard.press('Escape');
   await expect(page.getByText('Быстрый просмотр A', { exact: true })).toBeFocused();
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('parent close also closes its gallery, explicit destruction retains authored dialog', async ({ page }) => {
@@ -94,7 +94,7 @@ test('parent close also closes its gallery, explicit destruction retains authore
   });
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
   await expect(page.locator('#preview-a')).toHaveCount(1);
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('DOM refresh, late insertion, JS arrays and empty lists', async ({ page }) => {
@@ -205,7 +205,7 @@ test('native parent closure frees both sessions and restores the outer opener', 
   await page.evaluate(() => document.getElementById('preview-a').close());
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
   await expect(page.getByText('Быстрый просмотр A', { exact: true })).toBeFocused();
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('destroy removes video and iframe media, and rejects stale callbacks', async ({ page }) => {
@@ -222,7 +222,7 @@ test('destroy removes video and iframe media, and rejects stale callbacks', asyn
   await expect(page.locator('.nl-gallery iframe')).toHaveCount(1);
   await page.evaluate(() => { NanoLightbox.getScope(document.querySelector('section')).destroy(); mediaGallery.next(); });
   await expect(page.locator('iframe, video, .nl-gallery')).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('ESM and script share scopes and coordinate with unscoped auto galleries', async ({ page }) => {
@@ -242,7 +242,7 @@ test('ESM and script share scopes and coordinate with unscoped auto galleries', 
   await expect(page.locator('.nl-gallery')).toHaveCount(1);
   await expect(page.locator('.nl-gallery [aria-live]')).toHaveText('1 / 2');
   await page.keyboard.press('Escape');
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('widget integration handles synchronous replay and repeated initialization without leaks', async ({ page }) => {
@@ -274,7 +274,7 @@ test('widget integration handles synchronous replay and repeated initialization 
     const lengths = [first.items.length, second.items.length];
     await first.open(0);
     snippetRoots.forEach(root => { root.nanoLightboxCleanup(); root.remove(); });
-    return { lengths, handlers: [...busHandlers.values()].map(set => set.size), lock: document.body.style.position };
+    return { lengths, handlers: [...busHandlers.values()].map(set => set.size), lock: document.documentElement.style.overflowY };
   });
   expect(result).toEqual({ lengths: [1, 0], handlers: [0, 0], lock: '' });
 });

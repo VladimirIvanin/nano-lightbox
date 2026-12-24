@@ -76,7 +76,7 @@ test('variant events update the open gallery and keep photo links working', asyn
   await expect(page.locator('.nl-gallery .nl-count')).toHaveText('1 / 1');
   await page.evaluate(() => emitVariant(snippetRoots[0], []));
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 
   // The old slider DOM cannot navigate to media from the previous variant.
   await page.getByText('Первое A', { exact: true }).click();
@@ -91,7 +91,7 @@ test('widget reinitialization and DOM replacement release media, locks and subsc
   await page.addScriptTag({ path: snippetPath });
   await expect(page.locator('.nl-gallery')).toHaveCount(0);
   expect(await page.evaluate(() => [...busHandlers.values()].map(set => set.size))).toEqual([2, 2]);
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 
   await page.getByText('Первое A', { exact: true }).click();
   const result = await page.evaluate(() => {
@@ -102,7 +102,7 @@ test('widget reinitialization and DOM replacement release media, locks and subsc
     root.replaceChildren();
     scope.destroy(); // Repeated teardown is safe.
     staleCallbacks.forEach(fn => fn({ images: [{ large_url: '/examples/assets/two.svg' }] }));
-    return { state: scope.state, registered: !!NanoLightbox.getScope(root), cleanup: !!root.nanoLightboxCleanup, handlers: [...busHandlers.values()].map(set => set.size), lock: document.body.style.position };
+    return { state: scope.state, registered: !!NanoLightbox.getScope(root), cleanup: !!root.nanoLightboxCleanup, handlers: [...busHandlers.values()].map(set => set.size), lock: document.documentElement.style.overflowY };
   });
   expect(result).toEqual({ state: 'destroyed', registered: false, cleanup: false, handlers: [1, 1], lock: '' });
   await expect(page.locator('.nl-gallery, #snippet-A iframe, #snippet-A video')).toHaveCount(0);

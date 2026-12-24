@@ -124,12 +124,12 @@ test('removing nested scoped and auto dialogs releases their sessions', async ({
     await modal.open();
     dialog.remove();
     await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
-    const nested = [modal.state, document.body.style.position, reasons];
+    const nested = [modal.state, document.documentElement.style.overflowY, reasons];
     outer.remove();
     await new Promise(resolve => outer.addEventListener('close', resolve, { once: true }));
-    return [nested, document.body.style.position];
+    return [nested, document.documentElement.style.overflowY];
   });
-  expect(result).toEqual([['closed', 'fixed', ['native']], '']);
+  expect(result).toEqual([['closed', 'hidden', ['native']], '']);
 });
 
 test('held Escape closes only the top modal and the next press reaches its native parent', async ({ page }) => {

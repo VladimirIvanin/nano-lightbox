@@ -5,6 +5,7 @@ export default defineConfig({
   use: { baseURL, reducedMotion: 'reduce' },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'firefox', testMatch: '**/sticky-scroll-lock.spec.js', use: { browserName: 'firefox' } },
     { name: 'webkit', testMatch: '**/backdrop-tap.spec.js', use: { browserName: 'webkit' } },
   ],
   webServer: { command: 'node scripts/serve.js', url: `${baseURL}/site-dist/` }

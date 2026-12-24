@@ -146,7 +146,7 @@ test('players are lazy and removed after switching or closing', async ({ page })
   await expect(page.locator('iframe')).toHaveAttribute('src', /youtube-nocookie/);
   await page.getByRole('button', { name: 'Close gallery' }).click();
   await expect(page.locator('iframe')).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.style.position)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('modifier clicks preserve original navigation', async ({ page }) => {
@@ -176,13 +176,13 @@ test('core handles nested locks and immediate close-reopen', async ({ page }) =>
   });
   await expect(page.locator('#contact')).toBeVisible();
   await page.waitForTimeout(80);
-  expect(await page.evaluate(() => document.body.style.position)).toBe('fixed');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('hidden');
   await page.keyboard.press('Escape');
   await expect(page.locator('#nested')).not.toBeVisible();
-  expect(await page.evaluate(() => document.body.style.position)).toBe('fixed');
+  expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('hidden');
   await page.keyboard.press('Escape');
   await expect(page.locator('#contact')).not.toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('');
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
 });
 
 test('scroll lock releases only declarations it still owns', async ({ page }) => {
@@ -208,9 +208,9 @@ test('scroll lock releases only declarations it still owns', async ({ page }) =>
     root.setProperty('overflow-y', 'scroll', 'important');
     root.setProperty('--theme', 'updated');
     close(leaf);
-    const childStillLocked = body.position;
+    const childStillLocked = root.overflowX;
     close(child);
-    const stillLocked = body.position;
+    const stillLocked = root.overflowX;
     close(parent);
     return {
       childStillLocked, stillLocked,
@@ -222,7 +222,7 @@ test('scroll lock releases only declarations it still owns', async ({ page }) =>
     };
   });
   expect(result).toEqual({
-    childStillLocked: 'fixed', stillLocked: 'fixed', bodyPosition: ['relative', 'important'], bodyOverflow: 'auto',
+    childStillLocked: 'hidden', stillLocked: 'hidden', bodyPosition: ['relative', 'important'], bodyOverflow: 'auto',
     rootOverflowX: ['clip', 'important'], rootOverflowY: ['scroll', 'important'], variables: ['updated', 'updated'],
   });
 });
@@ -254,10 +254,10 @@ for (const api of ['auto', 'instances']) {
     await expect(page.locator('dialog.nl-gallery')).toHaveCount(0);
     await expect(photo).toBeFocused();
     await page.keyboard.down('Escape');
-    expect(await page.evaluate(() => [window.outerEscapes(), document.body.style.position])).toEqual([0, 'fixed']);
+    expect(await page.evaluate(() => [window.outerEscapes(), document.documentElement.style.overflowY])).toEqual([0, 'hidden']);
     await page.keyboard.up('Escape');
     await page.keyboard.press('Escape');
-    expect(await page.evaluate(() => [window.outerEscapes(), document.body.style.position])).toEqual([1, '']);
+    expect(await page.evaluate(() => [window.outerEscapes(), document.documentElement.style.overflowY])).toEqual([1, '']);
   });
 }
 

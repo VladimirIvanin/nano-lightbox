@@ -57,7 +57,7 @@ for (const api of ['auto', 'instances']) {
     await expect(dialog).toBeVisible();
     await gesture('.nl-slide', '.nl-slide');
     await expect(dialog).toHaveCount(0);
-    expect(await page.evaluate(() => document.body.style.position)).toBe('');
+    expect(await page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
   });
 }
 
@@ -209,7 +209,7 @@ test('invalid templates release sessions and subsequent opens still work in both
     let errors = 0;
     gallery.on('error', () => errors++);
     const opened = await gallery.open(0);
-    const clean = !document.querySelector('.nl-gallery') && document.body.style.position === '';
+    const clean = !document.querySelector('.nl-gallery') && document.documentElement.style.overflowY === '';
     gallery.setOptions({ template: null });
     const recovered = await gallery.open(0);
     scope.destroy();

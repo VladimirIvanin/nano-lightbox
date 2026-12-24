@@ -102,7 +102,7 @@ for (const api of ['auto', 'scoped']) {
         connected: element.isConnected,
         image: Boolean(element.querySelector('img')),
         mountedDuringScroll,
-        locked: document.body.style.position,
+        locked: document.documentElement.style.overflowY,
         openerFocused: document.activeElement.textContent === 'Photo'
       };
       document.querySelector('section a').click();
@@ -148,16 +148,16 @@ for (const api of ['auto', 'scoped']) {
       const transform = dialog.getAnimations().find(animation => animation.transitionProperty === 'transform');
       if (transform) transform.currentTime = transform.effect.getTiming().duration / 2;
       const during = {
-        open: dialog.open, locked: document.body.style.position,
+        open: dialog.open, locked: document.documentElement.style.overflowY,
         toLeft: Boolean(transform && dialog.getBoundingClientRect().left < -1)
       };
       await closed;
       return { during, open: dialog.open, closes, closing: dialog.hasAttribute('data-nl-closing') };
     });
-    expect(result).toEqual({ during: { open: true, locked: 'fixed', toLeft: true },
+    expect(result).toEqual({ during: { open: true, locked: 'hidden', toLeft: true },
       open: false, closes: 1, closing: false });
     await expect(trigger).toBeFocused();
-    await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('');
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowY)).toBe('');
     await trigger.click();
     await page.keyboard.press('Escape');
     await expect(drawer).not.toBeVisible();

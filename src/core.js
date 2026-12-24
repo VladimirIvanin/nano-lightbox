@@ -115,17 +115,17 @@ export function open(dialog, opener = document.activeElement, {
   if (!dialog.isConnected) dialog.close();
   if (!dialog.open) return;
   if (!sessions.size) {
-    const { body, documentElement: root } = document;
-    const padding = parseFloat(getComputedStyle(body).paddingRight) + innerWidth - root.clientWidth;
+    const root = document.documentElement;
     const { platform, maxTouchPoints } = navigator;
     const touch = /^(iPhone|iPad|iPod)$/.test(platform) || (platform === 'MacIntel' && maxTouchPoints > 1);
-    const restoreLock = touch ? lockTouch() : lockStyle(body.style, [
-      ['position', 'fixed'], ['top', -y + 'px'], ['left', -x + 'px'], ['width', '100%'],
-      ['box-sizing', 'border-box'], ['padding-right', padding + 'px']
-    ]);
-    const restoreRoot = lockStyle(root.style, [['overflow-x', 'hidden'], ['overflow-y', 'hidden']]);
+    // Keep sticky elements anchored to the scrolled viewport, especially in Firefox.
+    const properties = [['overflow-x', 'hidden'], ['overflow-y', 'hidden']];
+    if (!touch && innerWidth > root.clientWidth && getComputedStyle(root).scrollbarGutter === 'auto')
+      properties.push(['scrollbar-gutter', 'stable']);
+    const restoreTouch = touch && lockTouch();
+    const restoreRoot = lockStyle(root.style, properties);
     shared.saved = () => {
-      restoreLock();
+      if (restoreTouch) restoreTouch();
       restoreRoot();
       scrollTo({ left: x, top: y, behavior: 'instant' });
     };
