@@ -210,7 +210,7 @@ export function drawerExit(dialog, done) {
   if (dialog.hasAttribute('data-nl-closing')) return true;
   getComputedStyle(dialog).transform;
   dialog.setAttribute('data-nl-closing', '');
-  const animations = dialog.getAnimations().filter(animation => animation.transitionProperty === 'transform');
+  const animations = dialog.getAnimations().filter(animation => animation.transitionProperty === 'transform' || animation.transitionProperty === 'opacity');
   if (!animations.length) {
     dialog.removeAttribute('data-nl-closing');
     return false;

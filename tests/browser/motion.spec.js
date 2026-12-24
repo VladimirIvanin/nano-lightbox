@@ -172,3 +172,69 @@ for (const api of ['auto', 'scoped']) {
     expect(openAfterClick).toBe(false);
   });
 }
+
+test('custom CSS selects a different transform, duration and easing for each phase', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const dialog = document.querySelector('#modal');
+    const opener = document.querySelector('[data-nl-open]');
+    Object.assign(dialog.dataset, { nlMotion: 'scale' });
+    for (const [part, value] of Object.entries({
+      'enter-from': 'translateY(14px) scale(.96)', 'enter-duration': '320ms', 'enter-ease': 'ease-out',
+      'exit-to': 'translateY(6px) scale(.985)', 'exit-duration': '180ms', 'exit-ease': 'ease-in',
+      'backdrop-enter-ease': 'ease-in-out', 'backdrop-exit-ease': 'linear',
+    })) dialog.style.setProperty('--nl-' + part, value);
+    const read = () => {
+      const transition = dialog.getAnimations().find(animation => animation.transitionProperty === 'transform');
+      return {
+        frames: transition?.effect.getKeyframes().map(frame => frame.transform),
+        time: transition?.effect.getTiming().duration,
+        ease: getComputedStyle(dialog).transitionTimingFunction,
+        backdrop: getComputedStyle(dialog, '::backdrop').transitionDuration,
+        backdropEase: getComputedStyle(dialog, '::backdrop').transitionTimingFunction,
+      };
+    };
+    opener.click();
+    const entry = read();
+    await Promise.allSettled(dialog.getAnimations({ subtree: true }).map(animation => animation.finished));
+    dialog.close();
+    const exit = read();
+    return { entry, exit, startingStyle: 'CSSStartingStyleRule' in window, overlay: CSS.supports('overlay', 'auto') };
+  });
+
+  expect(result.entry).toMatchObject({ ease: 'ease-out', backdrop: '0.32s', backdropEase: 'ease-in-out' });
+  expect(result.exit).toMatchObject({ ease: 'ease-in', backdrop: '0.18s', backdropEase: 'linear' });
+  if (result.startingStyle) {
+    expect(result.entry.time).toBe(320);
+    expect(result.entry.frames[0]).toMatch(/14/);
+    expect(result.entry.frames[0]).toMatch(/0\.96/);
+  }
+  if (result.overlay) {
+    expect(result.exit.time).toBe(180);
+    expect(result.exit.frames.at(-1)).toMatch(/6/);
+    expect(result.exit.frames.at(-1)).toMatch(/0\.985/);
+  }
+});
+
+test('drawer fallback waits for an opacity-only custom exit', async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...args) => args[0] === 'overlay' ? false : supports(...args);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/examples/menu.html');
+  await page.getByRole('button', { name: 'Меню', exact: true }).click();
+  const result = await page.locator('#menu').evaluate(async dialog => {
+    dialog.style.setProperty('--nl-exit-to', 'none');
+    dialog.style.setProperty('--nl-exit-duration', '220ms');
+    await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
+    const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.querySelector('[data-nl-close]').click();
+    const transitions = dialog.getAnimations().map(animation => animation.transitionProperty);
+    const held = dialog.open && document.documentElement.style.overflowY === 'hidden';
+    await closed;
+    return { transitions, held, open: dialog.open };
+  });
+  expect(result.transitions).toContain('opacity');
+  expect(result.transitions).not.toContain('transform');
+  expect(result).toMatchObject({ held: true, open: false });
+});

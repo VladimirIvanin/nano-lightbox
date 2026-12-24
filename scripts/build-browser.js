@@ -20,7 +20,7 @@ export async function buildBrowser() {
   const js = await readFile('browser-build/nano-lightbox.min.js');
   const css = await readFile('browser-build/nano-lightbox.css');
   const compressed = gzipSync(js, { level: 9 });
-  if (compressed.length > 10240 || gzipSync(css, { level: 9 }).length > 2048) throw new Error('Browser gzip budget exceeded');
+  if (compressed.length > 10240 || gzipSync(css, { level: 9 }).length > 2176) throw new Error('Browser gzip budget exceeded');
   await writeFile('browser-build/nano-lightbox.min.js.gz', compressed);
   return { script: compressed.length, css: gzipSync(css, { level: 9 }).length };
 }

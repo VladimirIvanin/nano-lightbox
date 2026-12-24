@@ -89,7 +89,7 @@ test('mobile docs show the package version and restore the canvas after overlays
   } finally { await page.close(); }
 });
 
-test('only the documentation menu uses the slower transition', async ({ page }) => {
+test('the documentation menu and custom modal use their configured transitions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 790 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/site-dist/');
@@ -97,7 +97,14 @@ test('only the documentation menu uses the slower transition', async ({ page }) 
   const menu = page.locator('#demo-menu');
   await expect(menu).toBeVisible();
   expect(await menu.evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0.28s');
-  expect(await page.locator('#demo-modal').evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0.18s');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(menu).toHaveCSS('transition-duration', '0s');
+  await menu.getByRole('button', { name: 'Закрыть меню' }).click();
+  await expect(menu).not.toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Попробовать свою анимацию' }).click();
+  const modal = page.locator('#demo-modal');
+  await expect(modal).toHaveCSS('transition-duration', '0.32s');
+  await modal.getByRole('button', { name: 'Закрыть окно' }).click();
+  await expect(modal).toHaveCSS('transition-duration', '0.24s');
 });

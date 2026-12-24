@@ -56,6 +56,17 @@ dialog[data-nl-drawer]:dir(rtl) { --nl-from: translateX(100%); }
 dialog[data-nl-drawer="end"]:dir(rtl) { --nl-from: translateX(-100%); }
 
 @media (prefers-reduced-motion: no-preference) {
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
+    --_nl-duration: var(--nl-exit-duration, var(--nl-duration, 180ms));
+    --_nl-ease: var(--nl-exit-ease, ease);
+    --_nl-backdrop-ease: var(--nl-backdrop-exit-ease, var(--_nl-ease));
+  }
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where([open]:not([data-nl-closing])) {
+    --_nl-duration: var(--nl-enter-duration, var(--nl-duration, 180ms));
+    --_nl-ease: var(--nl-enter-ease, ease);
+    --_nl-backdrop-ease: var(--nl-backdrop-enter-ease, var(--_nl-ease));
+  }
+
   @supports (overlay: auto) {
     dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery),
     dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
@@ -64,8 +75,12 @@ dialog[data-nl-drawer="end"]:dir(rtl) { --nl-from: translateX(-100%); }
   }
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery),
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
-    transition-duration: var(--nl-duration, 180ms);
+    transition-duration: var(--_nl-duration);
+    transition-timing-function: var(--_nl-ease);
     transition-property: opacity, display, overlay;
+  }
+  dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery)::backdrop {
+    transition-timing-function: var(--_nl-backdrop-ease);
   }
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery) {
     transition-property: opacity, display, overlay, transform;
@@ -76,10 +91,10 @@ dialog[data-nl-drawer="end"]:dir(rtl) { --nl-from: translateX(-100%); }
     pointer-events: none;
   }
   dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where(:not([open]), [data-nl-closing]) {
-    transform: var(--nl-from, translateY(.5rem));
+    transform: var(--nl-exit-to, var(--nl-from, translateY(.5rem)));
   }
   @starting-style {
-    dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where([open]) { opacity: 0; transform: var(--nl-from, translateY(.5rem)); }
+    dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where([open]) { opacity: 0; transform: var(--nl-enter-from, var(--nl-from, translateY(.5rem))); }
     dialog:is([data-nl-modal], [data-nl-drawer], .nl-gallery):where([open])::backdrop { opacity: 0; }
   }
 }
