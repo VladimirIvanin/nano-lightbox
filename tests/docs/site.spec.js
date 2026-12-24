@@ -88,3 +88,16 @@ test('mobile docs show the package version and restore the canvas after overlays
     await expect(root).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   } finally { await page.close(); }
 });
+
+test('only the documentation menu uses the slower transition', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 790 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/site-dist/');
+  await page.locator('[data-nl-open=demo-menu]').first().click();
+  const menu = page.locator('#demo-menu');
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0.28s');
+  expect(await page.locator('#demo-modal').evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0.18s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(menu).toHaveCSS('transition-duration', '0s');
+});
